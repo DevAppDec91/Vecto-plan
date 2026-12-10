@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; font-src 'self' data:">
+<title>Vecto Plans</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="barre">
+  <div class="logo"><img src="img/icon.png" alt=""><span>Vecto Plans</span></div>
+  <div class="groupe">
+    <button id="b-import" title="Importer et vectoriser un plan PDF (Ctrl+I)">📄 Importer PDF</button>
+    <button id="b-nouveau" title="Nouveau plan vierge">🗋<span class="lib"> Nouveau</span></button>
+    <button id="b-ouvrir" title="Ouvrir un plan SVG (Ctrl+O)">📂<span class="lib"> Ouvrir</span></button>
+    <button id="b-enreg" title="Enregistrer en SVG type Inkscape (Ctrl+S)">💾 Enregistrer</button>
+    <button id="b-enreg-sous" title="Enregistrer sous… (Ctrl+Maj+S)">⤓<span class="lib"> Enregistrer sous</span></button>
+  </div>
+  <div class="groupe">
+    <button id="b-annuler" class="icone" title="Annuler (Ctrl+Z)">↶</button>
+    <button id="b-refaire" class="icone" title="Rétablir (Ctrl+Y)">↷</button>
+  </div>
+  <div class="groupe">
+    <button id="b-alleger" title="Alléger le fichier : arrondis, doublons, fusion des tracés">🪶<span class="lib"> Alléger</span></button>
+    <button id="b-fermer" title="Fermer automatiquement les ouvertures (portes) des tracés sélectionnés ou de tout le plan">🚪 Fermer les formes</button>
+    <button id="b-recap" title="Tableau récapitulatif des insertions et des noms">📋 Récapitulatif</button>
+  </div>
+  <div class="espace"></div>
+  <span id="titre-doc"></span>
+  <div class="groupe">
+    <button id="b-config" title="Configuration : calques, nommage, miniatures, import, mise à jour">⚙<span class="lib"> Configuration</span></button>
+    <button id="b-quitter" class="icone" title="Quitter">⏻</button>
+  </div>
+</header>
+
+<div id="contexte"></div>
+
+<main>
+  <nav id="outils">
+    <button data-outil="select" title="Sélection, déplacement, redimensionnement, rotation (S)">⬉<small>Sélection</small></button>
+    <button data-outil="noeuds" title="Édition des nœuds et des segments (N)">◇<small>Nœuds</small></button>
+    <hr>
+    <button data-outil="rect" title="Rectangle (R) — Maj : carré">▭<small>Rectangle</small></button>
+    <button data-outil="cercle" title="Cercle depuis le centre (C)">◯<small>Cercle</small></button>
+    <button data-outil="ellipse" title="Ellipse (E) — Maj : cercle">⬭<small>Ellipse</small></button>
+    <button data-outil="bezier" title="Courbes de Bézier et polylignes (B) : clic = angle, clic-glisser = courbe, Entrée = terminer">✒<small>Bézier</small></button>
+    <button data-outil="texte" title="Texte (T)">T<small>Texte</small></button>
+    <button data-outil="crayon" title="Crayon à main levée (P) : couleur, taille, finesse, opacité">✏<small>Crayon</small></button>
+    <button data-outil="pot" title="Pot de peinture (G) : remplir une forme ou une zone fermée, palette et transparence">🪣<small>Peinture</small></button>
+    <button data-outil="gomme" title="Gomme (X) : effacer des traits ou supprimer des objets">⌫<small>Gomme</small></button>
+    <button data-outil="mini" title="Insérer la miniature choisie dans l'onglet Miniatures (M)">⚑<small>Miniature</small></button>
+    <hr>
+    <button data-outil="main" title="Déplacer la vue (H) — aussi : clic molette, Espace + glisser, deux doigts">✋<small>Vue</small></button>
+    <button id="b-ajuster" title="Afficher toute la page (5)">⤢<small>Ajuster</small></button>
+  </nav>
+
+  <section id="zone">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs id="vdefs"></defs>
+      <g id="monde">
+        <rect id="page" x="0" y="0" width="842" height="595"></rect>
+        <g id="calques"></g>
+        <g id="apercu"></g>
+      </g>
+      <g id="overlay"></g>
+    </svg>
+    <div id="vide">
+      <h2>Vecto Plans</h2>
+      <p>Importez un plan de locaux au format PDF pour le vectoriser,<br>ou ouvrez un plan SVG déjà travaillé.</p>
+      <p><button id="v-import" class="primaire">📄 Importer un plan PDF</button> <button id="v-ouvrir">📂 Ouvrir un SVG</button> <button id="v-nouveau">🗋 Plan vierge</button></p>
+    </div>
+  </section>
+
+  <aside id="panneau">
+    <div class="onglets">
+      <button data-onglet="calques" class="actif">Calques</button>
+      <button data-onglet="props">Propriétés</button>
+      <button data-onglet="minis">Miniatures</button>
+    </div>
+    <div id="o-calques" class="onglet actif"></div>
+    <div id="o-props" class="onglet"></div>
+    <div id="o-minis" class="onglet"></div>
+  </aside>
+</main>
+
+<footer id="etat">
+  <span id="e-pos">—</span>
+  <span id="e-zoom">100 %</span>
+  <span id="e-sel"></span>
+  <span id="e-poids"></span>
+  <span class="espace"></span>
+  <span id="e-aide"></span>
+</footer>
+
+<div id="toasts"></div>
+<div id="modale-fond" hidden><div id="modale"></div></div>
+
+<script src="shared/geom.js"></script>
+<script src="shared/defaults.js"></script>
+<script src="shared/pdfextract.js"></script>
+<script src="shared/vectorize.js"></script>
+<script src="shared/svgio.js"></script>
+<script src="shared/nommage.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/doc.js"></script>
+<script src="js/view.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/tools2.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/importpdf.js"></script>
+<script src="js/config.js"></script>
+<script src="js/recap.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

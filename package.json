@@ -1,0 +1,113 @@
+{
+  "name": "vecto-plans",
+  "productName": "Vecto Plans",
+  "version": "1.1.0",
+  "description": "Vectorisation et annotation de plans de locaux (PDF → SVG type Inkscape)",
+  "main": "src/main/main.js",
+  "author": {
+    "name": "decmike91",
+    "url": "https://github.com/decmike91"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test_geom.js && node test/test_svg.js && node test/test_maj.js && node test/test_installation_windows.js",
+    "test:ui": "xvfb-run -a node test/ui_smoke.js",
+    "lint": "eslint .",
+    "build:win": "electron-builder --win dir --x64 --publish never"
+  },
+  "dependencies": {
+    "imagetracerjs": "1.2.6",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "45.6.0",
+    "electron-builder": "^26.0.12",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "jsdom": "^31.0.1",
+    "pdf-lib": "^1.17.1",
+    "playwright-core": "^1.65.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/decmike91/suivi-tache.git",
+    "directory": "vecto-plans"
+  },
+  "vecto": {
+    "electron": "45.6.0",
+    "note": "Version du moteur Electron : une mise à jour par app.asar n'est acceptée que si elle est identique à celle installée."
+  },
+  "build": {
+    "appId": "fr.vecto.plans",
+    "productName": "Vecto Plans",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!node_modules/pdfjs-dist/legacy/**",
+      "!node_modules/pdfjs-dist/web/**",
+      "!node_modules/pdfjs-dist/types/**",
+      "!node_modules/pdfjs-dist/image_decoders/**",
+      "!node_modules/pdfjs-dist/**/*.map",
+      "!node_modules/pdfjs-dist/build/pdf.mjs",
+      "!node_modules/pdfjs-dist/build/pdf.worker.mjs",
+      "!node_modules/pdfjs-dist/build/pdf.sandbox*",
+      "!node_modules/pdfjs-dist/build/pdf.renderer*",
+      "!node_modules/pdfjs-dist/wasm/quickjs*",
+      "!node_modules/pdfjs-dist/webpack.mjs",
+      "!node_modules/imagetracerjs/*.png",
+      "!node_modules/imagetracerjs/*.html",
+      "!node_modules/imagetracerjs/testimages/**",
+      "!node_modules/imagetracerjs/docimages/**",
+      "!node_modules/imagetracerjs/nodecli/**",
+      "!node_modules/imagetracerjs/*.md",
+      "!node_modules/@napi-rs/**",
+      "!node_modules/imagetracerjs/.settings/**",
+      "!node_modules/imagetracerjs/.project",
+      "!node_modules/imagetracerjs/.eslintrc.json",
+      "!node_modules/imagetracerjs/bower.json",
+      "!node_modules/pdfjs-dist/CODE_OF_CONDUCT.md"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": true
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "executableName": "Vecto_Plans",
+    "copyright": "© 2026 decmike91",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "compression": "maximum",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true
+    }
+  }
+}
