@@ -1,0 +1,114 @@
+[
+ {
+  "code": "controleur_main_pied",
+  "label": "Contrôleur mains-pieds",
+  "prefix": "CMP",
+  "is_balise": 0,
+  "icon": "controleur_main_pied.png",
+  "color": ""
+ },
+ {
+  "code": "controleur_corps_entier",
+  "label": "Contrôleur corps entier",
+  "prefix": "CCE",
+  "is_balise": 0,
+  "icon": "controleur_corps_entier.png",
+  "color": ""
+ },
+ {
+  "code": "point_chaud",
+  "label": "Point chaud",
+  "prefix": "PC",
+  "is_balise": 0,
+  "icon": "point_chaud.png",
+  "color": ""
+ },
+ {
+  "code": "apa",
+  "label": "APA",
+  "prefix": "APA",
+  "is_balise": 0,
+  "icon": "apa.png",
+  "color": ""
+ },
+ {
+  "code": "balise_gamma",
+  "label": "Balise Gamma",
+  "prefix": "BG",
+  "is_balise": 1,
+  "icon": "",
+  "color": "#FF0000"
+ },
+ {
+  "code": "balise_aerosol",
+  "label": "Balise Aérosol",
+  "prefix": "BA",
+  "is_balise": 1,
+  "icon": "",
+  "color": "#FF00FF"
+ },
+ {
+  "code": "mousseline",
+  "label": "Mousseline",
+  "prefix": "MOU",
+  "is_balise": 0,
+  "icon": "mousseline.png",
+  "color": ""
+ },
+ {
+  "code": "dosimetre_ambiance",
+  "label": "Dosimètre d'ambiance",
+  "prefix": "DA",
+  "is_balise": 0,
+  "icon": "dosimetre_ambiance.png",
+  "color": ""
+ },
+ {
+  "code": "tapis_piegeant",
+  "label": "Tapis piégeant",
+  "prefix": "TP",
+  "is_balise": 0,
+  "icon": "tapis_piegeant.png",
+  "color": ""
+ },
+ {
+  "code": "vlt_gamma",
+  "label": "VLT Gamma",
+  "prefix": "VLT",
+  "is_balise": 0,
+  "icon": "vlt_gamma.png",
+  "color": ""
+ },
+ {
+  "code": "barboteur_soude",
+  "label": "Barboteur soude",
+  "prefix": "BS",
+  "is_balise": 0,
+  "icon": "",
+  "color": "#FFCC00"
+ },
+ {
+  "code": "barboteur_tritium",
+  "label": "Barboteur tritium",
+  "prefix": "BT",
+  "is_balise": 0,
+  "icon": "",
+  "color": "#7FFF2A"
+ },
+ {
+  "code": "balise_ccag",
+  "label": "Balise CCAG",
+  "prefix": "CCAG",
+  "is_balise": 1,
+  "icon": "",
+  "color": "#800000"
+ },
+ {
+  "code": "bpiaff",
+  "label": "BPIAFF",
+  "prefix": "BPI",
+  "is_balise": 1,
+  "icon": "",
+  "color": "#550000"
+ }
+]

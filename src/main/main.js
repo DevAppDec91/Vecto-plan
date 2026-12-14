@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const { pathToFileURL } = require('url');
 const maj = require('./updater');
+const { ZonageService, METHODES } = require('./zonage');
 const Defaults = require('../shared/defaults');
 
 const ROOT = path.join(__dirname, '..');            // src/
@@ -18,7 +19,10 @@ const VENDOR = {                                     // bibliothèques servies �
   'pdfjs-fonts': path.join(MODS, 'pdfjs-dist', 'standard_fonts'),
   'pdfjs-cmaps': path.join(MODS, 'pdfjs-dist', 'cmaps'),
   'pdfjs-icc': path.join(MODS, 'pdfjs-dist', 'iccs'),
-  'imagetracer': path.join(MODS, 'imagetracerjs')
+  'imagetracer': path.join(MODS, 'imagetracerjs'),
+  'tesseract': path.join(MODS, 'tesseract.js', 'dist'),
+  'tesseract-core': path.join(MODS, 'tesseract.js-core'),
+  'tesseract-eng': path.join(MODS, '@tesseract.js-data', 'eng', '4.0.0_best_int')
 };
 
 /* ---------- Dossier de données : à côté du programme portable, sinon profil utilisateur ---------- */
@@ -60,7 +64,7 @@ function log(msg) {
 /* ---------- Protocole app:// ---------- */
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 function inside(base, p) { const r = path.relative(base, p); return r && !r.startsWith('..') && !path.isAbsolute(r); }
-const MIME = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.icc': 'application/octet-stream', '.ttf': 'font/ttf' };
+const MIME = { '.gz': 'application/gzip', '.traineddata': 'application/octet-stream', '.json': 'application/json', '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.icc': 'application/octet-stream', '.ttf': 'font/ttf' };
 async function serve(f) {
   const r = await net.fetch(pathToFileURL(f).toString());
   const type = MIME[path.extname(f).toLowerCase()];
@@ -209,6 +213,17 @@ h('image:open', async () => {
   return { nom: path.basename(f, path.extname(f)), dataUrl: 'data:' + mime + ';base64,' + fs.readFileSync(f).toString('base64') };
 });
 
+/* ---------- Zonage (base SQLite V6.9 partagée avec PDF Room Vectorizer) ---------- */
+const ZONAGE = new ZonageService({ dataDir: DATA_DIR, dialog, shell, getWin: () => win, log, send, BrowserWindow });
+let zonagePret = null;
+const METH = new Set(METHODES);
+h('zonage:call', async (methode, ...args) => {
+  if (!METH.has(methode)) throw new Error('méthode inconnue : ' + methode);
+  if (!zonagePret) zonagePret = ZONAGE.init();
+  await zonagePret;
+  return ZONAGE[methode](...args);
+});
+
 /* ---------- Mise à jour de l'application (zip) ---------- */
 const MAJ_DIR = path.join(DATA_DIR, 'maj');
 const ELECTRON_V = process.versions.electron;
@@ -297,6 +312,7 @@ app.whenReady().then(() => {
   registerProtocol();
   log(`Démarrage Vecto Plans ${app.getVersion()} · données : ${DATA_DIR}`);
   createWindow();
+  zonagePret = ZONAGE.init().catch(e => { log('Zonage : ' + e.message); throw e; });
   setTimeout(majAuto, 15000); setInterval(majAuto, 6 * 3600 * 1000);
 });
 app.on('window-all-closed', () => app.quit());

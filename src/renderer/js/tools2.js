@@ -120,7 +120,19 @@ Object.assign(Outils, {
   /* remplissage d'une zone fermée par les traits visibles (comme le pot de peinture d'Inkscape) :
      rendu des traits à l'écran, remplissage par diffusion depuis le clic, tracé du contour de la zone */
   async remplirZone(e) {
-    if (this._remplissage) return;
+    const subs = await this.zoneSous(e);
+    if (!subs) return;
+    const r = this.reg(), c = Doc.calqueActif();
+    const style = { fill: r.couleur, stroke: r.contour ? c.couleur || '#111827' : 'none', sw: r.contour ? (c.epaisseur || 0.8) : 0, evenodd: true };
+    if (r.opacite < 1) style.fillOpacity = r.opacite;
+    const o = Doc.tx('Pot de peinture', () => Doc.ajouter({ type: 'path', path: { sub: subs }, style, origine: 'remplissage' }));
+    this.selectionner([o.id]);
+    UI.toast(`Zone remplie${o.nom ? ' : ' + o.nom : ''} (${UI.nombre(App.surface(o), 2)} m²)`, 'ok', 2500);
+    this.contexte(); $('#e-aide').textContent = '';
+  },
+  /* contour de la zone fermée sous le pointeur (sous-chemins fermés, coordonnées du plan) ; null si aucune zone */
+  async zoneSous(e, { exclure = [] } = {}) {
+    if (this._remplissage) return null;
     const rect = View.svg.getBoundingClientRect(), k = 2;
     const W = Math.round(rect.width * k), H = Math.round(rect.height * k);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -129,7 +141,7 @@ Object.assign(Outils, {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.fillStyle = '#000';
     const min = 1.6 / (View.z * k);
     for (const c of Doc.d.calques) {
-      if (c.visible === false || c.role === 'fond' || c.role === 'textes') continue;
+      if (c.visible === false || c.role === 'fond' || c.role === 'textes' || exclure.includes(c.role)) continue;
       for (const o of Doc.d.objets) {
         if (o.calque !== c.id) continue;
         let p = null;
@@ -147,7 +159,7 @@ Object.assign(Outils, {
     const img = ctx.getImageData(0, 0, W, H).data;
     const sx = Math.round((e.clientX - rect.left) * k), sy = Math.round((e.clientY - rect.top) * k);
     const mur = i => img[i * 4 + 3] > 60;
-    if (sx < 0 || sy < 0 || sx >= W || sy >= H || mur(sy * W + sx)) { UI.toast('Cliquez à l\'intérieur d\'une zone, pas sur un trait.', 'info'); return; }
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H || mur(sy * W + sx)) { UI.toast('Cliquez à l\'intérieur d\'une zone, pas sur un trait.', 'info'); return null; }
     // diffusion par lignes
     const masque = new Uint8Array(W * H), pile = [[sx, sy]];
     let x0 = sx, x1 = sx, y0 = sy, y1 = sy, bord = false, n = 0;
@@ -169,8 +181,8 @@ Object.assign(Outils, {
       }
       if (bord) break;
     }
-    if (bord) { UI.toast('Zone ouverte : elle rejoint le bord de la vue. Fermez les ouvertures (🚪 Fermer les formes), complétez le contour ou dézoomez pour voir toute la zone.', 'erreur', 6000); return; }
-    if (n < 20) { UI.toast('Zone trop petite : zoomez davantage.', 'info'); return; }
+    if (bord) { UI.toast('Zone ouverte : elle rejoint le bord de la vue. Fermez les ouvertures (🚪 Fermer les formes), complétez le contour ou dézoomez pour voir toute la zone.', 'erreur', 6000); return null; }
+    if (n < 20) { UI.toast('Zone trop petite : zoomez davantage.', 'info'); return null; }
     // image noir et blanc de la zone (élargie d'un pixel pour rejoindre le milieu des traits)
     const m = 3, ox = Math.max(0, x0 - m), oy = Math.max(0, y0 - m), w = Math.min(W, x1 + m + 1) - ox, h = Math.min(H, y1 + m + 1) - oy;
     const imgd = new ImageData(w, h), px = imgd.data, d = Math.max(1, Math.round(k));
@@ -189,14 +201,8 @@ Object.assign(Outils, {
     const zk = View.z * k, M = [1 / zk, 0, 0, 1 / zk, (ox / k - View.tx) / View.z, (oy / k - View.ty) / View.z];
     const subs = [];
     for (const dd of paths) { const p = Geom.transformPath(Geom.pathFromD(dd), M); for (const s of p.sub) { s.closed = true; Geom.simplifySub(s, 0.6 / zk); Geom.roundPath({ sub: [s] }, 2); if (s.n.length > 2) subs.push(s); } }
-    if (!subs.length) { UI.toast('Aucune zone trouvée.', 'info'); return; }
-    const r = this.reg(), c = Doc.calqueActif();
-    const style = { fill: r.couleur, stroke: r.contour ? c.couleur || '#111827' : 'none', sw: r.contour ? (c.epaisseur || 0.8) : 0, evenodd: true };
-    if (r.opacite < 1) style.fillOpacity = r.opacite;
-    const o = Doc.tx('Pot de peinture', () => Doc.ajouter({ type: 'path', path: { sub: subs }, style, origine: 'remplissage' }));
-    this.selectionner([o.id]);
-    UI.toast(`Zone remplie${o.nom ? ' : ' + o.nom : ''} (${UI.nombre(App.surface(o), 2)} m²)`, 'ok', 2500);
-    this.contexte(); $('#e-aide').textContent = '';
+    if (!subs.length) { UI.toast('Aucune zone trouvée.', 'info'); return null; }
+    return subs;
   },
 
   /* ---------- crayon ---------- */

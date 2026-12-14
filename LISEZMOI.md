@@ -1,25 +1,80 @@
-# Vecto Plans 1.1.0
+# Vecto Plans 2.0.0
 
-Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape.
+Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
 
-## Nouveautés de la 1.1.0
+## Nouveautés de la 2.0.0 : intégration de PDF Room Vectorizer V6.9
 
-- **Supprimer un calque** directement depuis le panneau Calques (bouton 🗑, annulable avec Ctrl+Z).
-- **Nommage automatique par calque** : chaque calque a sa coche **N**. Tous les calques ont un motif par défaut : MUR-001, CL-001, P-001, F-001, LOC-001… La coche générale reste l'interrupteur principal.
-- **Import** :
-  - l'allègement est automatique ;
-  - **toutes les formes sont séparées dès le début** (un objet par tracé, modifiable seul) ;
-  - les formes importées sont nommées selon le motif de leur calque.
-- **Pot de peinture** (G) :
-  - clic dans une forme : elle prend la couleur choisie ;
-  - clic dans une zone fermée par des traits (une pièce entre ses murs et ses portes fermées) : une forme remplie et nommée est créée, avec sa surface ;
-  - Maj+clic : couleur du contour.
-- **Palette** de 20 couleurs, personnalisable : ＋ dans la barre de l'outil, clic droit pour retirer une couleur, ou ⚙ Configuration → Palette.
-- **Transparence par curseur** : dans la barre du pot de peinture et du crayon, et dans Propriétés (opacité de l'objet et du remplissage), avec aperçu en direct.
-- **Crayon** (P) : tracé à main levée lissé, avec couleur, **taille**, **finesse** (de précis à très lisse) et **opacité**. La forme se ferme si l'on revient au point de départ.
-- **Gomme** (X) : efface la partie des traits sous la gomme (les tracés sont coupés), ou supprime les objets touchés. La taille se règle, et l'effacement peut être limité au calque actif.
+Vecto Plans lit et écrit **la même base SQLite que PDF Room Vectorizer V6.9** (même schéma, même fichier réseau). Les deux logiciels peuvent donc travailler en même temps sur la même base, et les postes équipés de l'un ou de l'autre voient les mêmes données.
 
-Une configuration créée avec la 1.0.0 est mise à niveau au premier démarrage : motifs ajoutés, nommage activé, formes séparées, palette.
+Des onglets en haut de la fenêtre donnent accès aux nouvelles vues : 🗺 **Plan** · ☢ **Zonage** · 📑 **Fiches** · 🔗 **Correspondance** · 📟 **Équipements** · 🗄 **Base**.
+
+### ☢ Tableau de zonage
+- Une ligne par local, avec tous les champs de la V6.9 (identification, sources, doses, émission, incident, équipement, extrémités, radon).
+- **Filtres** (bâtiment, niveau, local, type de zone, statut), **recherche**, **tri** par clic sur l'entête.
+- **Colonnes** : afficher / masquer, figer, largeur à la souris, ajustement au contenu. L'affichage est mémorisé sur le poste.
+- **Statut de ligne** (À modifier, À revoir, Validé, À supprimer) en couleur de fond.
+- **Saisie d'un local** en 4 onglets, avec les **phases d'exploitation**.
+- **Zonage calculé en direct** selon la règle V6.9 : dose totale = dose mensuelle (170 × DeD max) + Edmax incident + Σ phases. Les seuils sont < 80 ZND, < 1 250 ZS, < 4 000 ZCV ; au-delà, le DeD ambiant donne ZCJ, ZCO ou ZCR.
+- Le zonage peut être **forcé manuellement** (✋).
+- **Import Excel** : le format « Complet » et le format « Zonage RP » (une feuille par fiche + onglet Phases) sont reconnus automatiquement.
+- **Export** dans le classeur d'origine (format Complet, formules conservées).
+- Le panneau de droite affiche le **plan du niveau** et surligne les pièces des lignes sélectionnées.
+
+### 📑 Fiches de zonage
+- Pour chaque fiche : en-tête (N° BAT, installation, désignation des zones, pièces, situation de travail), **sources**, locaux.
+- **Fiche Word F2-PR-026-K** générée depuis le modèle .dotm sans Word ni Excel. Elle reprend les mêmes tableaux, cases à cocher, couleurs de zonage, tampon « Sans Objet » et tableau des phases que la macro du modèle.
+- Bouton **Générer toutes les fiches**.
+- **Import / export au format Zonage RP**, avec les formules de zonage V6.9 et l'onglet Phases.
+
+### 🗺 Plan : pièces, ouvertures, équipements
+- **⚡ Détecter les pièces** : chaque zone fermée par les murs devient une pièce du calque **Pièces**.
+  - Les ouvertures sont repérées dans l'alignement des murs et classées porte / fenêtre / baie (battant de porte, largeur réelle), puis refermées.
+  - Chaque pièce est nommée par le numéro écrit dedans. À défaut de texte, ce numéro est lu par **OCR intégré** (Tesseract, sans installation).
+  - Réglages : résolution, fermeture, surface minimale, simplification, épaississement des murs, biais du seuil, rigueur.
+- **Outil ⬠ Pièce** (K) : clic dans une zone fermée, ou sur une forme fermée à déclarer comme pièce.
+- **Outil ⊕ Équipement** (Q) : balises, contrôleurs, APA… (catalogue partagé avec la V6.9).
+  - Numérotation automatique, repère préfixe + numéro (BG-01).
+  - Pour chaque équipement : description, lieu, fréquence de relevé, critère de conformité, commentaires, **coefficients** (Kp, Kd, KR, RCA, S1, S2…).
+  - **Renumérotation** et **légende**.
+- **Hachures** (diagonale, croisée, horizontale, verticale, grille) à deux couleurs.
+- **📏 Calibrer** (L) : deux clics sur une cote connue → échelle du plan recalculée.
+- **Légende du zonage** et **grille** de repérage.
+- **🗄 Plans base** :
+  - enregistrer le plan dans la base (pièces, équipements, aperçu, SVG, DXF ; copie vers l'emplacement réseau des plans) ;
+  - ouvrir un plan de la base, y compris un plan créé par PRV ;
+  - **calques fichiers** (image, SVG, PDF, DXF superposés, opacité, position, échelle, rotation) ;
+  - **export PDF** A4 à A0 avec cartouche, légendes, listing des équipements et liste des pièces ;
+  - **export / import DXF** ;
+  - **vectorisation par lot** de plusieurs pages d'un PDF (un SVG et un DXF par page).
+
+### 🔗 Correspondance
+- Association **automatique** des pièces du plan aux lignes du tableau (code du local, étiquette, description), ou **manuelle**.
+- Validation des liens : les liens manuels et validés sont conservés au recalcul.
+- **Couleurs de zonage** appliquées aux pièces du plan, avec des **règles de couleur** modifiables.
+
+### 📟 Équipements
+- Listing de tous les équipements des plans (repère, type, bâtiment, niveau, plan, champs, une colonne par coefficient).
+- Modification, suppression, renumérotation.
+- **Export Excel**.
+- **Catalogue des types** (libellé, préfixe, couleur, coefficients par défaut).
+
+### 🗄 Base (locale, réseau, hors ligne)
+- **Se connecter** à la base réseau existante de PDF Room Vectorizer, ou **créer** une base réseau à partir de la base actuelle.
+- En cas de perte du réseau, bascule automatique sur une **copie locale (hors ligne)**. À la reconnexion :
+  - les modifications sont renvoyées, avec une fusion ligne par ligne ;
+  - si une ligne a été modifiée des deux côtés, la version réseau fait foi ;
+  - la copie hors ligne est archivée en cas de conflit.
+- **Mode hors ligne forcé**.
+- **Emplacement réseau des plans** et copie automatique des fichiers des plans.
+- Liste des plans enregistrés : ouvrir, resynchroniser, ouvrir le SVG local ou réseau, rattacher un SVG, supprimer.
+
+### Nouveautés de la 1.1.0
+- Suppression des calques.
+- Nommage automatique par calque.
+- Allègement automatique et formes séparées dès l'import.
+- Pot de peinture et palette personnalisable.
+- Transparence par curseur.
+- Crayon et gomme.
 
 ## Installation (version portable, sans installateur)
 
@@ -99,6 +154,9 @@ Dans ⚙ Configuration → **Miniatures**, chaque miniature a un nom, un **group
 
 Le même fichier se rouvre dans Vecto Plans (📂 **Ouvrir**) avec les calques, motifs, miniatures, noms et dates. Un SVG Inkscape quelconque peut aussi être ouvert.
 
+### Zonage, fiches, base
+Voir « Nouveautés de la 2.0.0 » ci-dessus. Les données de zonage sont dans `Vecto_Plans_donnees\zonage` (base locale, réglages réseau, fiches Word générées, sauvegardes et conflits).
+
 ### Configuration
 ⚙ **Configuration** :
 
@@ -115,8 +173,8 @@ cd vecto-plans
 npm install
 npm start            # lancer l'application
 npm run lint         # analyse ESLint
-npm test             # géométrie, vectorisation, allègement, fermeture, nommage, SVG Inkscape, mises à jour
-npm run test:ui      # test d'interface de bout en bout (Electron sous Xvfb)
+npm test             # géométrie, vectorisation, SVG Inkscape, mises à jour, base de zonage, Excel/Word, détection, DXF
+npm run test:ui      # tests d'interface de bout en bout (Electron sous Xvfb) : dessin et zonage
 node tools/make_fixture.js   # régénère les PDF de test (plan vectoriel et plan scanné)
 ```
 
@@ -127,10 +185,14 @@ node tools/make_fixture.js   # régénère les PDF de test (plan vectoriel et pl
   - `svgio.js` : SVG Inkscape (export et relecture).
   - `nommage.js` : nommage et récapitulatif.
   - `defaults.js` : calques et miniatures d'origine.
+  - `zonage.js` : champs de la base V6.9, règle de zonage.
+  - `segmentation.js` : détection des pièces et des ouvertures.
+  - `dxf.js` : lecture et écriture DXF.
 - `src/renderer/` : interface.
   - `tools.js` : outils et édition des nœuds.
   - `importpdf.js` : fenêtre d'import et tracé des plans scannés (ImageTracer, dans un worker).
 - `src/main/` : processus principal (fichiers, configuration, mise à jour par zip).
+  - `src/main/zonage/` : base SQLite V6.9 (`node:sqlite`, schéma identique à PRV), dépôts, réseau et hors ligne (fusion à trois), Excel (exceljs), fiche Word (JSZip + xmldom), correspondances, modèles (.dotm, .xlsx).
 
 ## Publier une nouvelle version
 

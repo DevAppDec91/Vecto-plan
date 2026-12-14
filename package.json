@@ -1,8 +1,8 @@
 {
   "name": "vecto-plans",
   "productName": "Vecto Plans",
-  "version": "1.1.0",
-  "description": "Vectorisation et annotation de plans de locaux (PDF → SVG type Inkscape)",
+  "version": "2.0.0",
+  "description": "Vectorisation et annotation de plans de locaux, zonage radioprotection (base partagée avec PDF Room Vectorizer V6.9) : tableau, fiches Word, Excel, pièces, équipements",
   "main": "src/main/main.js",
   "author": {
     "name": "decmike91",
@@ -11,14 +11,20 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test_geom.js && node test/test_svg.js && node test/test_maj.js && node test/test_installation_windows.js",
-    "test:ui": "xvfb-run -a node test/ui_smoke.js",
+    "test": "node test/test_geom.js && node test/test_svg.js && node test/test_maj.js && node test/test_installation_windows.js && node test/test_zonage_db.js && node test/test_zonage_excel.js && node test/test_plan_zonage.js",
+    "test:ui": "xvfb-run -a node test/ui_smoke.js && xvfb-run -a node test/ui_zonage.js",
     "lint": "eslint .",
     "build:win": "electron-builder --win dir --x64 --publish never"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "exceljs": "^4.4.0",
     "imagetracerjs": "1.2.6",
-    "pdfjs-dist": "6.5.438"
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
@@ -71,7 +77,24 @@
       "!node_modules/imagetracerjs/.project",
       "!node_modules/imagetracerjs/.eslintrc.json",
       "!node_modules/imagetracerjs/bower.json",
-      "!node_modules/pdfjs-dist/CODE_OF_CONDUCT.md"
+      "!node_modules/pdfjs-dist/CODE_OF_CONDUCT.md",
+      "!node_modules/exceljs/dist/**",
+      "!node_modules/**/*.map",
+      "!node_modules/**/*.d.ts",
+      "!node_modules/**/*.md",
+      "!node_modules/tesseract.js/src/**",
+      "!node_modules/tesseract.js/dist/*.esm.*",
+      "!node_modules/tesseract.js/scripts/**",
+      "!node_modules/tesseract.js/docs/**",
+      "!node_modules/tesseract.js-core/*.wasm",
+      "!node_modules/tesseract.js-core/tesseract-core.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.js",
+      "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd.js",
+      "!node_modules/tesseract.js-core/tesseract-core*-lstm.js",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
     ],
     "win": {
       "target": [

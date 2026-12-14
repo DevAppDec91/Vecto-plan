@@ -4,7 +4,8 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 // objets partagés entre les scripts de l'interface (chargés à la suite dans index.html, sans modules)
-const PARTAGES = ['api', 'App', 'UI', 'Doc', 'View', 'Outils', 'Panneaux', 'ImportPdf', 'Config', 'Recap', 'Geom', 'Defaults', 'PdfExtract', 'Vectorize', 'SvgIO', 'Nommage', '$', '$$', 'esc', 'MM', 'SVGNS', 'Tools_contexte'];
+const PARTAGES = ['api', 'App', 'UI', 'Doc', 'View', 'Outils', 'Panneaux', 'ImportPdf', 'Config', 'Recap', 'Geom', 'Defaults', 'PdfExtract', 'Vectorize', 'SvgIO', 'Nommage', '$', '$$', 'esc', 'MM', 'SVGNS', 'Tools_contexte',
+  'Zonage', 'Dxf', 'Segmentation', 'Z', 'ZB', 'Vues', 'ZTableau', 'ZFiche', 'ZFiches', 'ZPlanMini', 'ZCorresp', 'ZEquip', 'ZBase', 'ZPlan', 'ZFichiers', 'ZDetect', 'ZExport'];
 
 module.exports = [
   { ignores: ['node_modules/**', 'dist/**', 'package/**'] },
@@ -23,12 +24,12 @@ module.exports = [
     languageOptions: { ecmaVersion: 2023, sourceType: 'commonjs', globals: { ...globals.node } }
   },
   {
-    files: ['src/renderer/js/traceworker.js'],
+    files: ['src/renderer/js/traceworker.js', 'src/renderer/js/segworker.js'],
     languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.worker } }
   },
   {
     files: ['src/renderer/**/*.js', 'src/shared/**/*.js'],
-    ignores: ['src/renderer/js/traceworker.js'],
+    ignores: ['src/renderer/js/traceworker.js', 'src/renderer/js/segworker.js'],
     languageOptions: {
       ecmaVersion: 2023, sourceType: 'script',
       globals: { ...globals.browser, ...Object.fromEntries(PARTAGES.map(g => [g, 'writable'])), module: 'readonly', require: 'readonly' }
@@ -38,7 +39,7 @@ module.exports = [
   },
   {
     // fonctions passées à win.evaluate() : exécutées dans la page
-    files: ['test/ui_smoke.js'],
-    languageOptions: { globals: { ...globals.browser, Doc: 'readonly', View: 'readonly', Outils: 'readonly', App: 'readonly', api: 'readonly' } }
+    files: ['test/ui_smoke.js', 'test/ui_zonage.js'],
+    languageOptions: { globals: { ...globals.browser, Doc: 'readonly', View: 'readonly', Outils: 'readonly', App: 'readonly', api: 'readonly', ZPlan: 'readonly', ZTableau: 'readonly', ZDetect: 'readonly' } }
   }
 ];

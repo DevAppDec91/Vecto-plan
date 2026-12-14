@@ -16,7 +16,12 @@
     { id: 'textes', nom: 'Textes du plan' },
     { id: 'hachures', nom: 'Hachures (remplissages clairs)' },
     { id: 'fermetures', nom: 'Fermetures automatiques (portes)' },
-    { id: 'fond', nom: 'Fond PDF (image de référence)' }
+    { id: 'fond', nom: 'Fond PDF (image de référence)' },
+    { id: 'pieces', nom: 'Pièces (zonage, détection des pièces)' },
+    { id: 'ouvertures', nom: 'Ouvertures détectées (porte / fenêtre / baie)' },
+    { id: 'equipements', nom: 'Équipements numérotés (balises…)' },
+    { id: 'legende', nom: 'Légendes (zonage, équipements)' },
+    { id: 'fichier', nom: 'Calque fichier (image, SVG, PDF, DXF)' }
   ];
 
   /* motif de nommage : {n} numéro, {n:3} numéro sur 3 chiffres, {calque}, {nom} (miniature), {groupe} */
@@ -34,6 +39,10 @@
     { id: 'c_electricite', nom: 'Électricité', couleur: '#d97706', role: '', motif: 'EL-{n:3}', nommage: true, epaisseur: 0.8, remplissage: 'none', defaut: false },
     { id: 'c_radioprotection', nom: 'Radioprotection', couleur: '#7c3aed', role: '', motif: 'RP-{n:3}', nommage: true, epaisseur: 0.8, remplissage: 'none', defaut: false },
     { id: 'c_zonage', nom: 'Zonage', couleur: '#f59e0b', role: '', motif: 'Z-{n:2}', nommage: true, epaisseur: 1, remplissage: '#fde68a', defaut: false },
+    { id: 'c_pieces', nom: 'Pièces', couleur: '#4a4a4a', role: 'pieces', motif: 'P-{n:3}', nommage: true, epaisseur: 0.8, remplissage: '#bfbfbf', defaut: true },
+    { id: 'c_ouvertures', nom: 'Ouvertures', couleur: '#0ea5e9', role: 'ouvertures', motif: 'OUV-{n:3}', nommage: true, epaisseur: 1.2, remplissage: 'none', defaut: false },
+    { id: 'c_equipements', nom: 'Équipements RP', couleur: '#dc2626', role: 'equipements', motif: '', nommage: false, epaisseur: 0.8, remplissage: 'none', defaut: true },
+    { id: 'c_legende', nom: 'Légende', couleur: '#111827', role: 'legende', motif: '', nommage: false, epaisseur: 0.5, remplissage: 'none', defaut: false },
     { id: 'c_annotations', nom: 'Annotations', couleur: '#0f766e', role: '', motif: 'A-{n:3}', nommage: true, epaisseur: 0.8, remplissage: 'none', defaut: true }
   ];
 
@@ -75,6 +84,9 @@
     resolutionImage: 3         // tracé d'image : facteur de rendu de la page
   };
 
+  /* détection des pièces (portage de la segmentation de PDF Room Vectorizer ; distances en points du plan) */
+  const DETECTION = { resolution: 3, fermeture: 4, surfaceMin: 3, epsilon: 0.6, porteMax: 1.2, ouvertures: true, fermerOuvertures: true, ocr: true, rigueur: 60, remplacer: true, epaissir: 0, seuilBiais: 0 };
+
   /* palette du pot de peinture et du crayon (personnalisable dans la configuration) */
   const PALETTE = ['#111827', '#ffffff', '#9ca3af', '#dc2626', '#f97316', '#f59e0b', '#fde047', '#84cc16', '#16a34a', '#059669',
     '#a7f3d0', '#0ea5e9', '#2563eb', '#bfdbfe', '#7c3aed', '#ddd6fe', '#db2777', '#fbcfe8', '#92400e', '#fef3c7'];
@@ -86,7 +98,7 @@
     return p + '-{n:3}';
   }
   /* mise à niveau d'une configuration enregistrée par une version précédente */
-  const VERSION_CONFIG = 2;
+  const VERSION_CONFIG = 3;
   function migrer(c) {
     const v = +c.versionConfig || 1;
     if (v < 2) {
@@ -100,17 +112,27 @@
       if (!Array.isArray(c.palette) || !c.palette.length) c.palette = PALETTE.slice();
       c.outils = Object.assign({}, OUTILS, c.outils || {});
     }
+    if (v < 3 && Array.isArray(c.calques)) {
+      // V2.0 : calques du zonage (pièces, ouvertures, équipements, légende), insérés avant « Annotations »
+      for (const id of ['c_pieces', 'c_ouvertures', 'c_equipements', 'c_legende']) {
+        if (c.calques.some(k => k.id === id || (k.role && k.role === (CALQUES.find(x => x.id === id) || {}).role))) continue;
+        const d = JSON.parse(JSON.stringify(CALQUES.find(x => x.id === id)));
+        const i = c.calques.findIndex(k => k.id === 'c_annotations');
+        if (i >= 0) c.calques.splice(i, 0, d); else c.calques.push(d);
+      }
+    }
     if (!Array.isArray(c.palette)) c.palette = PALETTE.slice();
     c.outils = Object.assign({}, OUTILS, c.outils || {});
+    c.detection = Object.assign({}, DETECTION, c.detection || {});
     c.versionConfig = VERSION_CONFIG;
     return c;
   }
 
   return {
-    ROLES, CALQUES, MINIATURES, IMPORT, PALETTE, OUTILS, VERSION_CONFIG, migrer, motifPour,
+    ROLES, CALQUES, MINIATURES, IMPORT, DETECTION, PALETTE, OUTILS, VERSION_CONFIG, migrer, motifPour,
     config() {
       return { nommageAuto: true, calques: JSON.parse(JSON.stringify(CALQUES)), miniatures: JSON.parse(JSON.stringify(MINIATURES)),
-        import: Object.assign({}, IMPORT), majSource: 'github', majDossier: '', majAuto: true, unite: 'mm',
+        import: Object.assign({}, IMPORT), detection: Object.assign({}, DETECTION), majSource: 'github', majDossier: '', majAuto: true, unite: 'mm',
         palette: PALETTE.slice(), outils: Object.assign({}, OUTILS), versionConfig: VERSION_CONFIG };
     }
   };

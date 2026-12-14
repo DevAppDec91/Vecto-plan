@@ -6,6 +6,7 @@ const App = {
     Doc.cfg = await api.getConfig();
     const info = await api.info(); this.version = info.version;
     View.init(); Outils.init(); Panneaux.init();
+    if (typeof Vues !== 'undefined') { Vues.init(); ZPlan.init(); }
     Outils.chargerRatios();
     Doc.on(ev => {
       if (ev.type === 'charge') { View.toutRedessiner(); Outils.vider(); if (Outils.outil !== 'select') Outils.choisir('select'); Panneaux.tout(); this.titre(); $('#vide').hidden = true; requestAnimationFrame(() => View.ajuster()); }
@@ -31,7 +32,7 @@ const App = {
   },
   titre() {
     const d = Doc.d;
-    $('#titre-doc').textContent = d ? (Doc.modifie ? '● ' : '') + (Doc.fichier ? Doc.fichier.nom : (d.nom || 'Sans titre') + ' (non enregistré)') : '';
+    $('#titre-doc').textContent = d ? (Doc.modifie ? '● ' : '') + (Doc.fichier ? Doc.fichier.nom : d.plan ? '🗄 ' + d.plan.plan_name + ' (base de zonage)' : (d.nom || 'Sans titre') + ' (non enregistré)') : '';
     document.title = (d ? (d.nom || 'Plan') + ' — ' : '') + 'Vecto Plans';
     $('#b-annuler').disabled = !Doc.undo.length; $('#b-refaire').disabled = !Doc.redo.length;
     $('#b-annuler').title = Doc.undo.length ? 'Annuler : ' + Doc.undo[Doc.undo.length - 1].label + ' (Ctrl+Z)' : 'Annuler (Ctrl+Z)';
