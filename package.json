@@ -1,7 +1,7 @@
 {
   "name": "vecto-plans",
   "productName": "Vecto Plans",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Vectorisation et annotation de plans de locaux, zonage radioprotection (base partagée avec PDF Room Vectorizer V6.9) : tableau, fiches Word, Excel, pièces, équipements",
   "main": "src/main/main.js",
   "author": {
@@ -106,7 +106,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "signAndEditExecutable": true
+      "signAndEditExecutable": false
     },
     "linux": {
       "target": [
@@ -125,12 +125,6 @@
       "fr",
       "en-US"
     ],
-    "compression": "maximum",
-    "electronFuses": {
-      "runAsNode": false,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "onlyLoadAppFromAsar": true
-    }
+    "compression": "maximum"
   }
 }

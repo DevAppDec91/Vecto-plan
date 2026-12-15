@@ -160,7 +160,9 @@ h('app:openDataDir', () => shell.openPath(DATA_DIR));
 h('app:shortcut', () => {
   if (process.platform !== 'win32') return { ok: false, msg: 'Disponible uniquement sous Windows.' };
   const lnk = path.join(app.getPath('desktop'), 'Vecto Plans.lnk');
-  const ok = shell.writeShortcutLink(lnk, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), description: 'Vecto Plans', icon: process.execPath, iconIndex: 0, appUserModelId: 'fr.vecto.plans' });
+  // le programme est l'electron.exe officiel non modifié (sans icône propre) : l'icône vient de Vecto_Plans.ico
+  const ico = path.join(path.dirname(process.execPath), 'Vecto_Plans.ico');
+  const ok = shell.writeShortcutLink(lnk, 'create', { target: process.execPath, cwd: path.dirname(process.execPath), description: 'Vecto Plans', icon: fs.existsSync(ico) ? ico : process.execPath, iconIndex: 0, appUserModelId: 'fr.vecto.plans' });
   log(ok ? 'Raccourci créé : ' + lnk : 'Création du raccourci impossible.');
   return { ok, path: lnk };
 });

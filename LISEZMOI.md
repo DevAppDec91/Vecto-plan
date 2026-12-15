@@ -1,6 +1,12 @@
-# Vecto Plans 2.0.0
+# Vecto Plans 2.0.1
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.0.1 : plus de mise en quarantaine Norton (« Unproven.Insight »)
+
+Comme SPRE Terrain, APA Comptage et DOSI Ambiance, `Vecto_Plans.exe` est désormais **le programme Electron officiel, non modifié** (ni icône, ni numéro de version, ni fusibles intégrés). C'est un fichier très répandu, connu de Norton, et **identique d'une version à l'autre** : une fois autorisé, il le reste. Seul `resources\app.asar` (le code de l'application) change à chaque version. L'icône du raccourci vient du fichier `Vecto_Plans.ico`.
+
+**Pour passer de la 2.0.0 (ou 1.x) à la 2.0.1, remplacez une fois tout le dossier** : quittez l'application, supprimez le dossier `Vecto_Plans` (**gardez `Vecto_Plans_donnees`**, vos réglages et la base de zonage locale), puis décompressez `Vecto_Plans-2.0.1-windows-x64.zip` à la place. Les versions suivantes se mettront à jour par le seul `app.asar` (zip de mise à jour), sans nouveau programme à analyser.
 
 ## Nouveautés de la 2.0.0 : intégration de PDF Room Vectorizer V6.9
 
@@ -80,7 +86,7 @@ Des onglets en haut de la fenêtre donnent accès aux nouvelles vues : 🗺 **Pl
 
 Vecto Plans est compilé et publié comme SPRE Terrain : par GitHub Actions sur une machine Windows, dans le dépôt https://github.com/decmike91/suivi-tache (dossier `vecto-plans/`). Les versions se téléchargent dans les **Releases** dont le nom commence par « Vecto Plans » (tag `plans-vX.Y.Z`).
 
-Comme pour SPRE Terrain depuis la 1.0.2, l'application est livrée en **dossier zippé** et non en `.exe` autoextractible : c'est ce format qui évite la mise en quarantaine par Norton.
+Comme pour SPRE Terrain, l'application est livrée en **dossier zippé** et non en `.exe` autoextractible, et `Vecto_Plans.exe` est l'electron.exe officiel non modifié (son empreinte SHA-256 est indiquée dans la release) : c'est ce qui évite la mise en quarantaine par Norton.
 
 1. Créez un dossier, par exemple `C:\Outils\Vecto_Plans`, et **excluez-le de l'antivirus avant d'y mettre le zip** (Norton → Paramètres → Antivirus → Analyses et risques → Exclusions / Faibles risques → « Éléments à exclure de la détection Auto-Protect, … SONAR et Download Intelligence » → Ajouter des dossiers).
 2. Téléchargez `Vecto_Plans-<version>-windows-x64.zip` dans ce dossier et décompressez-le sur place. Aucun droit administrateur n'est nécessaire.
