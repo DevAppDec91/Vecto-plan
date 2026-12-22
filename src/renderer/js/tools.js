@@ -50,7 +50,7 @@ const Outils = {
   changementSel() {
     for (const id of [...this.sel]) if (!Doc.objet(id)) this.sel.delete(id);
     this.overlay(); this.contexte();
-    if (typeof Panneaux !== 'undefined') Panneaux.props();
+    if (typeof Panneaux !== 'undefined') { Panneaux.props(); if (Panneaux.marquerSel) Panneaux.marquerSel(); }
     const n = this.sel.size;
     $('#e-sel').textContent = n ? (n === 1 ? (this.objets()[0].nom || this.libelle(this.objets()[0])) + ' sélectionné' : n + ' objets sélectionnés') : '';
   },
@@ -68,7 +68,7 @@ const Outils = {
       const conv = this.objets().filter(o => (o.type === 'rect' || o.type === 'ellipse') && Doc.modifiable(o));
       if (conv.length) { Doc.tx('Objet en chemin', () => conv.forEach(o => this.enChemin(o))); UI.toast('Forme convertie en chemin pour l\'édition des nœuds.', 'info'); }
     }
-    if (outil === 'mini' && !this.miniChoisie) { Panneaux.onglet('minis'); UI.toast('Choisissez une miniature dans l\'onglet Miniatures.', 'info'); }
+    if (outil === 'mini' && !this.miniChoisie) { Panneaux.onglet('equip'); UI.toast('Choisissez une miniature dans l\'onglet Équipements (pictogrammes).', 'info'); }
     const aides = {
       select: 'Clic : sélectionner · Maj+clic : ajouter · glisser : déplacer · poignées : redimensionner (Maj = proportions) / tourner · double-clic : nœuds',
       noeuds: 'Clic sur un nœud ou un segment · glisser : déplacer (Alt : courber le segment) · double-clic sur un segment : ajouter un nœud · Suppr : supprimer',
@@ -656,7 +656,7 @@ const Outils = {
   /* ---------- miniatures ---------- */
   choisirMini(id) { this.miniChoisie = id; this.choisir('mini'); Panneaux.minis(); },
   down_mini(e, p) {
-    if (!this.miniChoisie) { UI.toast('Choisissez une miniature dans l\'onglet Miniatures.', 'info'); Panneaux.onglet('minis'); return; }
+    if (!this.miniChoisie) { UI.toast('Choisissez une miniature dans l\'onglet Équipements (pictogrammes).', 'info'); Panneaux.onglet('equip'); return; }
     this.insererMini(this.miniChoisie, p[0], p[1]);
   },
   ratioMini: {},
@@ -899,7 +899,7 @@ const Outils = {
       case 'texte': { const t = this.texteDefaut; h = `<span class="titre">Texte</span><label>Taille <input id="cx-tt" type="number" min="1" step="0.5" value="${t.taille}"> pt</label>
         <label>Couleur <input id="cx-tc" type="color" value="${t.couleur}"></label><label>Orientation <input id="cx-tr" type="number" step="15" value="${t.rot}">°</label>
         <label>Police <select id="cx-tp">${['Arial', 'Calibri', 'Segoe UI', 'Times New Roman', 'Courier New'].map(f => `<option ${f === t.police ? 'selected' : ''}>${f}</option>`).join('')}</select></label><label><input type="checkbox" id="cx-tg" ${t.gras ? 'checked' : ''}> Gras</label>`; break; }
-      case 'mini': { const m = this.miniChoisie && Doc.cfg && Doc.cfg.miniatures.find(k => k.id === this.miniChoisie); h = `<span class="titre">Miniature</span>` + (m ? `<img src="${esc(m.image)}" style="width:24px;height:24px;object-fit:contain"> <b>${esc(m.nom)}</b> <span class="note">→ calque « ${esc((Doc.cfg.calques.find(k => k.id === m.groupe) || {}).nom || 'actif')} »</span>` : '<span class="note">Choisissez une miniature dans l\'onglet Miniatures.</span>'); break; }
+      case 'mini': { const m = this.miniChoisie && Doc.cfg && Doc.cfg.miniatures.find(k => k.id === this.miniChoisie); h = `<span class="titre">Miniature</span>` + (m ? `<img src="${esc(m.image)}" style="width:24px;height:24px;object-fit:contain"> <b>${esc(m.nom)}</b> <span class="note">→ calque « ${esc((Doc.cfg.calques.find(k => k.id === m.groupe) || {}).nom || 'actif')} »</span>` : '<span class="note">Choisissez une miniature dans l\'onglet Équipements (pictogrammes).</span>'); break; }
       case 'pot': case 'crayon': case 'gomme': h = this.contexteOutil2(); break;
       case 'main': h = `<span class="titre">Vue</span><button data-c="z-plus">＋</button><button data-c="z-moins">－</button><button data-c="z-100">100 %</button><button data-c="z-ajust">⤢ Page</button><button data-c="z-sel">⌖ Sélection</button>`; break;
     }

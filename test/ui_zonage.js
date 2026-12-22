@@ -419,6 +419,79 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   ok(m2.n >= 30 && /RG1-1 #b8deff/.test(m2.ex[0]), `SVG Inkscape du modèle relu : ${m2.n} points repérés (${m2.ex})`);
   const dxp = await E(() => Dxf.exporter(Doc.d).texte);
   ok(/\nRG1-2\r/.test(dxp) && /CIRCLE/.test(dxp), 'export DXF : cadre, repère, flèche et nom des points');
+
+  // ---------------------------------------------------------------- calques dépliables (comme Inkscape) : sélectionner, renommer
+  await win.click('[data-outil=select]');
+  await win.click('[data-onglet=calques]');
+  const idCalDed = await E(() => Doc.d.calques.find(c => c.nom === 'DeD - radiamètre').id);
+  await win.click(`.ligne-calque[data-id="${idCalDed}"] [data-a=deplier]`);
+  await win.waitForSelector(`.objets-calque[data-cal="${idCalDed}"] .ligne-objet`);
+  const liste = await win.$$eval(`.objets-calque[data-cal="${idCalDed}"] .nom-o`, l => l.map(x => x.textContent));
+  ok(liste.join() === 'RG1-3,RG1-2,RG1-1', 'calque déplié : ses éléments listés du dessus vers le dessous ' + liste);
+  const idRg2 = await E(() => Doc.d.objets.find(o => o.nom === 'RG1-2').id);
+  await win.click(`.ligne-objet[data-obj="${idRg2}"] .nom-o`);
+  ok(await E(id => Outils.sel.size === 1 && Outils.sel.has(id), idRg2), 'clic sur un élément du calque : sélectionné sur le plan');
+  await win.dblclick(`.ligne-objet[data-obj="${idRg2}"] .nom-o`);
+  await win.waitForSelector('.ligne-objet input.renommer');
+  await win.fill('.ligne-objet input.renommer', 'RG1-20'); await win.press('.ligne-objet input.renommer', 'Enter');
+  await win.waitForTimeout(300);
+  const ren = await E(id => { const o = Doc.objet(id), g = document.querySelector(`#calques [data-id="${id}"]`); return { nom: o.nom, lab: g && g.querySelector('text').textContent }; }, idRg2);
+  ok(ren.nom === 'RG1-20' && ren.lab === 'RG1-20', 'renommer dans le calque : nom et étiquette du point changés ' + JSON.stringify(ren));
+  const idRg1 = await E(() => Doc.d.objets.find(o => o.nom === 'RG1-1').id);
+  await E(id => Outils.selectionner([id]), idRg1);
+  ok(await win.$eval(`.ligne-objet[data-obj="${idRg1}"]`, l => l.classList.contains('sel')) && !(await win.$eval(`.ligne-objet[data-obj="${idRg2}"]`, l => l.classList.contains('sel'))), 'sélection sur le plan : élément surligné dans le calque');
+  await shot('z21_calques_deplies');
+  // ---------------------------------------------------------------- équipement : étiquette = nom dans le calque
+  await E(() => Outils.vider());
+  await win.click('#panneau [data-onglet=equip]');
+  await win.waitForSelector('.sym-carte[data-t=balise_gamma]');
+  await win.click('.sym-carte[data-t=balise_gamma]');
+  { const q = await ecran(600, 450); await win.mouse.click(q[0], q[1]); }
+  const eq = await E(() => { const o = Outils.objets()[0], g = document.querySelector(`#calques [data-id="${o.id}"]`); return { id: o.id, nom: o.nom, cal: Doc.calque(o.calque).nom, lab: g.querySelector('text').textContent }; });
+  ok(eq.cal === 'Balise Gamma' && eq.lab === eq.nom && /^BG/.test(eq.nom), `équipement placé dans le calque « ${eq.cal} », étiquette = nom (${eq.nom})`);
+  await win.click('[data-onglet=calques]');
+  const idCalBg = await E(() => Doc.d.calques.find(c => c.nom === 'Balise Gamma').id);
+  await win.click(`.ligne-calque[data-id="${idCalBg}"] [data-a=deplier]`);
+  await win.dblclick(`.ligne-objet[data-obj="${eq.id}"] .nom-o`);
+  await win.fill('.ligne-objet input.renommer', 'BG-SAS'); await win.press('.ligne-objet input.renommer', 'Enter');
+  await win.waitForTimeout(300);
+  ok(await E(id => document.querySelector(`#calques [data-id="${id}"] text`).textContent, eq.id) === 'BG-SAS', 'renommer l\'équipement dans le calque : l\'étiquette suit');
+  await E(id => { ZPlan.editerSymbole(Doc.objet(id)); }, eq.id);
+  await win.waitForSelector('#sy-nom');
+  ok(await win.$eval('#sy-nom', i => i.value) === 'BG-SAS', 'fiche de l\'équipement : champ Nom (étiquette)');
+  await win.fill('#sy-nom', 'BG-Entrée'); await win.click('#modale footer [data-r=ok]');
+  await win.waitForTimeout(300);
+  const eq2 = await E(id => { const o = Doc.objet(id); return { nom: o.nom, lab: document.querySelector(`#calques [data-id="${id}"] text`).textContent, liste: [...document.querySelectorAll(`.ligne-objet[data-obj="${id}"] .nom-o`)].map(x => x.textContent).join() }; }, eq.id);
+  ok(eq2.nom === 'BG-Entrée' && eq2.lab === 'BG-Entrée' && eq2.liste === 'BG-Entrée', 'changer l\'étiquette renomme l\'équipement dans son calque ' + JSON.stringify(eq2));
+  // ---------------------------------------------------------------- catalogue : nouvel équipement avec son image
+  await win.click('#panneau [data-onglet=equip]');
+  await win.waitForSelector('#pe-cat');
+  await mockOpen(path.join(__dirname, '..', 'src', 'renderer', 'img', 'symboles', 'apa.png'));
+  await win.click('#pe-cat');
+  await win.waitForSelector('#ct-imgb');
+  await win.click('#ct-imgb');
+  await win.waitForSelector('#ct-img:not([hidden])');
+  await win.fill('#ct-label', 'Balise neutron'); await win.fill('#ct-prefix', 'BN');
+  await win.click('#modale footer [data-r=ok]');
+  await win.waitForSelector('.sym-carte[data-t=balise_neutron]', { timeout: 15000 });
+  const bn = await E(async () => { const t = (await api.z('symbolTypes')).find(x => x.code === 'balise_neutron'); return { pre: t.prefix, img: String(t.icon_file).slice(0, 22), carte: document.querySelector('.sym-carte[data-t=balise_neutron] img').src.slice(0, 22) }; });
+  ok(bn.pre === 'BN' && bn.img === 'data:image/png;base64,' && bn.carte === 'data:image/png;base64,', 'nouvel équipement « Balise neutron » avec son image, dans le catalogue partagé');
+  await win.click('.sym-carte[data-t=balise_neutron]');
+  { const q = await ecran(640, 450); await win.mouse.click(q[0], q[1]); }
+  const bnp = await E(() => { const o = Outils.objets()[0]; return { nom: o.nom, img: (Doc.d.minis[o.mini] || {}).image.slice(0, 22) }; });
+  ok(/^BN-\d+$/.test(bnp.nom) && bnp.img === 'data:image/png;base64,', 'équipement placé avec son image ' + bnp.nom);
+  await shot('z22_equipements');
+  // ---------------------------------------------------------------- légende VLT : couleur d'écriture, police, taille
+  await win.click('#pe-vlt');
+  await win.waitForSelector('#lv-p');
+  await win.click('#modale .pastille-rp:has-text("ZCR")');
+  await win.selectOption('#lv-p', 'Georgia');
+  await win.fill('#lv-t', '4');
+  await win.click('#modale footer [data-r=ok]');
+  await win.waitForTimeout(400);
+  const lv = await E(() => ({ t: ZPlan.textesLegende().map(o => o.style.fill + '|' + o.police + '|' + Math.round(o.taille / MM * 10) / 10), cfg: Doc.cfg.modele.legende.style, rendu: getComputedStyle(document.querySelector(`#calques [data-id="${ZPlan.textesLegende()[0].id}"]`)).fill }));
+  ok(lv.t.length === 10 && lv.t.every(x => x === '#c00000|Georgia|4') && lv.cfg.fill === '#c00000' && lv.cfg.police === 'Georgia' && lv.rendu === 'rgb(192, 0, 0)', 'légende VLT : libellés en rouge, Georgia 4 mm, retenu pour les prochains plans');
+  await shot('z23_legende_vlt');
   await win.click('[data-outil=select]');
   await E(() => { Doc.modifie = false; });
 

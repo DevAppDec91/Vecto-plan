@@ -35,7 +35,7 @@ const ZPlan = {
         }
         if (o.sym) {
           const fs = Math.max(3, o.h * 0.42), t = UI.svg('text', { x: o.x + o.w / 2, y: o.y + o.h + fs, class: 'etiquette-piece', 'font-size': fs, 'font-weight': 'bold' }, g);
-          t.textContent = o.sym.repere || String(o.sym.numero || '');
+          t.textContent = ZPlan.etiquette(o);
           if (o.rot) t.setAttribute('transform', `rotate(${o.rot} ${o.x + o.w / 2} ${o.y + o.h / 2})`);
         }
         g.dataset.id = o.id;
@@ -135,7 +135,13 @@ const ZPlan = {
     if (this.typesSymboles) return this.typesSymboles;
     const t = await ZB.run('symbolTypes');
     this.typesSymboles = t || [];
-    for (const x of this.typesSymboles) if (!this.icones[x.code]) this.icones[x.code] = x.icon_file ? (await ZB.run('symbolIcon', x.icon_file)) || this.disque(x) : this.disque(x);
+    let change = false;
+    for (const x of this.typesSymboles) {
+      if (!this.icones[x.code]) this.icones[x.code] = x.icon_file ? (await ZB.run('symbolIcon', x.icon_file)) || this.disque(x) : this.disque(x);
+      const m = Doc.d && Doc.d.minis['sym_' + x.code];
+      if (m && m.image !== this.icones[x.code]) { m.image = this.icones[x.code]; m.nom = x.label; change = true; }
+    }
+    if (change) View.toutRedessiner();
     return this.typesSymboles;
   },
   disque(t) {
@@ -147,6 +153,16 @@ const ZPlan = {
   typeCourant() { return (this.typesSymboles || []).find(t => t.code === this.typeChoisi) || null; },
   repere(t, n) { const pre = (t && t.prefix) || ''; const s = String(parseInt(n, 10) || 0).padStart(2, '0'); return pre ? `${pre}-${s}` : s; },
   symboles() { return Doc.d ? Doc.d.objets.filter(o => o.sym) : []; },
+  /* étiquette d'un équipement = son nom dans le calque (renommer l'un renomme l'autre) */
+  etiquette(o) { return o.nom || (o.sym && (o.sym.repere || String(o.sym.numero || ''))) || ''; },
+  /* calque d'un type d'équipement : calque du modèle du même nom ou des mêmes initiales (Balise Gamma, CMP = Contrôleur main pied…) */
+  calquePourType(t) {
+    const n = ZModele.norm(t.label), ini = ZModele.initiales(t.label);
+    const ok = c => { const k = ZModele.norm(c.nom); return k && k !== 'locaux' && !k.includes('legende') && (k === n || k === ini || (k.length > 3 && n.startsWith(k))); };
+    const dansPlan = Doc.d.calques.find(ok); if (dansPlan) return dansPlan;
+    const cfg = Doc.cfg.calques.find(c => c.modele && ok(c)) || ((Doc.cfg.modele && Doc.cfg.modele.calques) || []).map(c => Doc.cfg.calques.find(k => k.id === c.cfg)).find(c => c && ok(c));
+    return cfg ? Doc.ajouterCalqueCfg(cfg.id) : null;
+  },
   prochainNumero() { return this.symboles().reduce((m, o) => Math.max(m, parseInt(o.sym.numero, 10) || 0), 0) + 1; },
   miniPourType(t) {
     const id = 'sym_' + t.code;
@@ -159,7 +175,7 @@ const ZPlan = {
     if (!t) { UI.toast('Choisissez un type d\'équipement dans l\'onglet Équipements.', 'info'); Panneaux.onglet('equip'); this.panneauEquip(); return; }
     let o;
     Doc.tx('Placer ' + t.label, () => {
-      const cal = Doc.calquePourRole('equipements') || Doc.calqueActif();
+      const cal = this.calquePourType(t) || Doc.calquePourRole('equipements') || Doc.calqueActif();
       cal.visible = true; cal.verrou = false;
       const mini = this.miniPourType(t), w = this.tailleSym() * MM, n = this.prochainNumero();
       o = Doc.ajouter({ type: 'mini', mini, calque: cal.id, x: x - w / 2, y: y - w / 2, w, h: w, rot: 0,
@@ -172,15 +188,54 @@ const ZPlan = {
   },
   async editerSymbole(o) {
     const types = await this.types();
-    const v = await ZEquip.dialogue(Object.assign({}, o.sym), types);
+    const v = await ZEquip.dialogue(Object.assign({}, o.sym), types, this.etiquette(o));
     if (!v) return;
     const t = types.find(x => x.code === v.type_code) || {};
+    const auto = !o.nom || o.nom === o.sym.repere, nom = v.nom;
+    delete v.nom;
     Doc.tx('Équipement', () => {
       Doc.touch(o);
       o.sym = Object.assign({}, o.sym, v, { prefix: t.prefix || '', repere: this.repere(t, v.numero) });
-      o.mini = this.miniPourType(t); o.nom = o.sym.repere;
+      o.mini = this.miniPourType(t);
+      o.nom = nom && nom !== this.etiquette(o) ? nom : (auto ? o.sym.repere : o.nom);
     });
     Outils.changementSel();
+  },
+  /* libellés de la légende VLT : couleur d'écriture, police, taille, gras (plan ouvert et prochains plans) */
+  POLICES: ['sans-serif', 'Arial', 'Calibri', 'Segoe UI', 'Verdana', 'Tahoma', 'Times New Roman', 'Georgia', 'serif', 'Courier New'],
+  textesLegende() {
+    const M = Doc.cfg.modele, id = M && M.legende && M.legende.calque;
+    const cal = Doc.d && ((id && Doc.calqueParCfg(id)) || Doc.d.calques.find(c => ZModele.norm(c.nom).includes('legende')));
+    return cal ? Doc.d.objets.filter(o => o.calque === cal.id && o.type === 'text') : [];
+  },
+  async styleLegendeVlt() {
+    const L = this.textesLegende(), M = Doc.cfg.modele || {}, st0 = (M.legende && M.legende.style) || {};
+    const t0 = L[0] || {}, fill0 = (t0.style && t0.style.fill) || st0.fill || '#000000', pol0 = t0.police || st0.police || 'sans-serif';
+    const taille0 = t0.taille ? Math.round(t0.taille / MM * 100) / 100 : (st0.taille || 3);
+    const pols = this.POLICES.includes(pol0) ? this.POLICES : [pol0].concat(this.POLICES);
+    let v = null;
+    const r = await UI.modale({ titre: '🖋 Légende VLT', html: `
+      <p class="note">${L.length} libellé(s) dans le calque de la légende de ce plan.</p>
+      <div class="champ"><span>Couleur d'écriture</span><span>${Outils.pastillesRP(fill0)} <input id="lv-c" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(fill0) ? fill0 : '#000000')}"></span></div>
+      <div class="champ"><span>Police</span><select id="lv-p">${pols.map(p => `<option ${p === pol0 ? 'selected' : ''} style="font-family:${esc(p)}">${esc(p)}</option>`).join('')}</select></div>
+      <div class="deux"><div class="champ"><span>Taille (mm)</span><input id="lv-t" type="number" min="0.5" step="0.1" value="${taille0}"></div><div class="champ"><span></span><label><input id="lv-g" type="checkbox" ${(t0.gras ?? st0.gras ?? true) ? 'checked' : ''}> Gras</label></div></div>
+      <div class="encart" id="lv-ap" style="padding:8px">Controleur main pied</div>
+      <label><input id="lv-cfg" type="checkbox" checked> Appliquer aussi aux prochains plans (modèle)</label>`,
+    boutons: [{ id: 'non', texte: 'Annuler' }, { id: 'ok', texte: 'Appliquer', primaire: true, avant: m => { v = { fill: $('#lv-c', m).value, police: $('#lv-p', m).value, taille: Math.max(0.5, +$('#lv-t', m).value || 3), gras: $('#lv-g', m).checked, cfg: $('#lv-cfg', m).checked }; } }],
+    onOpen: m => {
+      const ap = () => Object.assign($('#lv-ap', m).style, { color: $('#lv-c', m).value, fontFamily: $('#lv-p', m).value, fontWeight: $('#lv-g', m).checked ? 'bold' : 'normal', fontSize: Math.max(10, Math.min(28, +$('#lv-t', m).value * 4)) + 'px' });
+      $$('.pastille-rp', m).forEach(b => { b.onclick = () => { $('#lv-c', m).value = b.dataset.rp.toLowerCase(); ap(); }; });
+      ['#lv-c', '#lv-p', '#lv-t', '#lv-g'].forEach(s => $(s, m).addEventListener('input', ap));
+      ap();
+    } });
+    if (r !== 'ok') return;
+    if (L.length) Doc.tx('Légende VLT', () => L.forEach(o => { Doc.touch(o); o.police = v.police; o.gras = v.gras; o.taille = v.taille * MM; o.style = Object.assign({}, o.style, { fill: v.fill }); }));
+    if (v.cfg && Doc.cfg.modele && Doc.cfg.modele.legende) {
+      const cfg = structuredClone(Doc.cfg);
+      cfg.modele.legende.style = { fill: v.fill, police: v.police, taille: v.taille, gras: v.gras };
+      try { Doc.cfg = await api.setConfig(cfg); } catch (e) { UI.erreur(e); }
+    }
+    UI.toast(`Légende VLT : ${L.length} libellé(s) mis à jour${v.cfg ? ', retenu pour les prochains plans' : ''}`, 'ok', 2500);
   },
   renumeroter() {
     const L = this.symboles(); if (!L.length) return;
@@ -192,7 +247,7 @@ const ZPlan = {
   majSymboleDepuisBase(symId, v) {
     const o = this.symboles().find(x => +x.sym.symId === +symId); if (!o) return;
     const t = (this.typesSymboles || []).find(x => x.code === v.type_code) || {};
-    Doc.tx('Équipement (base)', () => { Doc.touch(o); o.sym = Object.assign({}, o.sym, v, { prefix: t.prefix || o.sym.prefix, repere: this.repere(t.prefix ? t : { prefix: o.sym.prefix }, v.numero) }); o.nom = o.sym.repere; });
+    Doc.tx('Équipement (base)', () => { Doc.touch(o); const auto = !o.nom || o.nom === o.sym.repere; o.sym = Object.assign({}, o.sym, v, { prefix: t.prefix || o.sym.prefix, repere: this.repere(t.prefix ? t : { prefix: o.sym.prefix }, v.numero) }); if (auto) o.nom = o.sym.repere; });
   },
   supprimerSymboleDepuisBase(symId) { const o = this.symboles().find(x => +x.sym.symId === +symId); if (o) Doc.tx('Supprimer l\'équipement', () => Doc.supprimer([o.id])); },
   async panneauEquip() {
@@ -203,14 +258,17 @@ const ZPlan = {
     const L = this.symboles();
     box.innerHTML = `<p class="note">Choisissez un type puis cliquez sur le plan (outil ⊕ Équipement, touche Q). Numérotation automatique ; repère = préfixe + numéro. Double-clic sur un équipement : description, fréquence de relevé, coefficients.</p>
       <div class="minis-grille">${types.map(t => `<div class="mini-carte sym-carte ${this.typeChoisi === t.code ? 'actif' : ''}" data-t="${esc(t.code)}" title="${esc(t.label)} (${esc(t.prefix)})"><img src="${esc(this.icones[t.code])}"><span>${esc(t.label)}</span></div>`).join('')}</div>
-      <div class="boutons"><button id="pe-renum" title="Par type, puis de haut en bas et de gauche à droite">🔢 Renuméroter</button><button id="pe-leg">📋 Légende</button><button id="pe-cat">⚙ Catalogue…</button></div>
+      <div class="boutons"><button id="pe-renum" title="Par type, puis de haut en bas et de gauche à droite">🔢 Renuméroter</button><button id="pe-leg">📋 Légende</button><button id="pe-cat" title="Types d'équipement : libellé, préfixe, image, coefficients ; ajouter un équipement avec son image">⚙ Catalogue / ＋ Équipement…</button><button id="pe-vlt" title="Couleur d'écriture, police et taille des libellés de la légende VLT">🖋 Légende VLT…</button></div>
+      <details id="pe-minis" ${this.minisOuverts ? 'open' : ''}><summary>⚑ Autres pictogrammes (miniatures)</summary><div id="o-minis"></div></details>
       <h3>Équipements du plan (${L.length})</h3>
-      <div class="z-liste">${L.slice().sort((a, b) => (a.sym.numero || 0) - (b.sym.numero || 0)).map(o => `<div class="item ${Outils.sel.has(o.id) ? 'actif' : ''}" data-id="${o.id}"><b>${esc(o.sym.repere)}</b><span class="t">${esc((types.find(t => t.code === o.sym.type_code) || {}).label || o.sym.type_code)}${o.sym.description ? ' — ' + esc(o.sym.description) : ''}</span></div>`).join('') || '<p class="note">Aucun équipement.</p>'}</div>`;
+      <div class="z-liste">${L.slice().sort((a, b) => (a.sym.numero || 0) - (b.sym.numero || 0)).map(o => `<div class="item ${Outils.sel.has(o.id) ? 'actif' : ''}" data-id="${o.id}"><b>${esc(this.etiquette(o))}</b><span class="t">${esc((types.find(t => t.code === o.sym.type_code) || {}).label || o.sym.type_code)}${o.sym.description ? ' — ' + esc(o.sym.description) : ''}</span></div>`).join('') || '<p class="note">Aucun équipement.</p>'}</div>`;
     $$('.sym-carte', box).forEach(c => c.addEventListener('click', () => { this.typeChoisi = c.dataset.t; Outils.choisir('symbole'); this.panneauEquip(); }));
     $$('.item', box).forEach(i => { i.addEventListener('click', () => { const o = Doc.objet(i.dataset.id); if (o) { Outils.selectionner([o.id]); View.ajuster(Object.assign({}, View.bbox(o), { x: o.x - 60, y: o.y - 60, w: o.w + 120, h: o.h + 120 })); this.panneauEquip(); } }); i.addEventListener('dblclick', () => { const o = Doc.objet(i.dataset.id); if (o) this.editerSymbole(o); }); });
     $('#pe-renum', box).onclick = () => this.renumeroter();
     $('#pe-leg', box).onclick = () => this.legendeEquipements();
     $('#pe-cat', box).onclick = () => ZEquip.catalogue();
+    $('#pe-vlt', box).onclick = () => this.styleLegendeVlt();
+    const det = $('#pe-minis', box); if (det) { det.addEventListener('toggle', () => { this.minisOuverts = det.open; }); Panneaux.minis(); }
   },
 
   /* ---------------------------------------------------------------- pièces */

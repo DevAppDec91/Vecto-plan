@@ -5,6 +5,7 @@ const Panneaux = {
     $$('#panneau .onglets button').forEach(b => b.addEventListener('click', () => this.onglet(b.dataset.onglet)));
   },
   onglet(n) {
+    if (n === 'minis') { n = 'equip'; if (typeof ZPlan !== 'undefined') ZPlan.minisOuverts = true; }
     $$('#panneau .onglets button').forEach(b => b.classList.toggle('actif', b.dataset.onglet === n));
     $$('#panneau .onglet').forEach(o => o.classList.toggle('actif', o.id === 'o-' + n));
     if (n === 'export' && typeof ZExportPanneau !== 'undefined') ZExportPanneau.rendre();
@@ -22,16 +23,17 @@ const Panneaux = {
       <label class="case-nommage" title="Interrupteur général. La coche N de chaque calque active le nommage dans ce calque."><input type="checkbox" id="c-nommage" ${cfg.nommageAuto ? 'checked' : ''}> Prise en compte nommage automatique</label>
       <div id="c-liste">${[...d.calques].reverse().map(c => `
         <div class="ligne-calque ${c.id === d.actif ? 'actif' : ''}" data-id="${c.id}" title="Clic : calque actif · double-clic : propriétés">
+          <button data-a="deplier" class="deplier" title="Afficher / masquer les éléments du calque">${this.ouverts.has(c.id) ? '▾' : '▸'}</button>
           <span class="pastille" style="background:${esc(c.couleur || '#ccc')}"></span>
           <label class="nommage-calque" title="Nommage automatique dans ce calque${c.motif ? ' (' + esc(c.motif) + ')' : ''}"><input type="checkbox" data-a="nommage" ${c.nommage ? 'checked' : ''} ${cfg.nommageAuto ? '' : 'disabled'}>N</label>
-          <span class="nom">${esc(c.nom)} ${c.nommage && c.motif ? `<span class="motif">${esc(c.motif)}</span>` : ''}</span>
+          <span class="nom" title="${esc(c.nom)}${c.motif ? ' — nommage ' + esc(c.motif) : ''}">${esc(c.nom)} ${c.nommage && c.motif ? `<span class="motif">${esc(c.motif)}</span>` : ''}</span>
           <span class="nb">${compte.get(c.id) || 0}</span>
           <button data-a="vis" title="Afficher / masquer" class="${c.visible === false ? 'masque' : ''}">👁</button>
           <button data-a="verrou" title="Verrouiller / déverrouiller">${c.verrou ? '🔒' : '🔓'}</button>
           <button data-a="monter" title="Monter">▲</button><button data-a="descendre" title="Descendre">▼</button>
           <button data-a="edit" title="Propriétés du calque">✎</button>
           <button data-a="suppr" title="Supprimer le calque">🗑</button>
-        </div>`).join('')}</div>
+        </div>${this.ouverts.has(c.id) ? this.objetsCalque(c) : ''}`).join('')}</div>
       <h3>Ajouter un calque</h3>
       <div class="boutons"><select id="c-ajout" style="flex:1">${dispo.map(c => `<option value="${c.id}">${esc(c.nom)}${c.motif ? ' — ' + esc(c.motif) : ''}</option>`).join('')}<option value="__libre">Calque libre…</option></select><button id="c-ajouter" class="primaire">＋ Ajouter</button></div>
       <p class="note">La liste des calques prédéfinis et leur nommage initial se règlent dans ⚙ Configuration → Calques.</p>
@@ -45,6 +47,7 @@ const Panneaux = {
         e.stopPropagation();
         const c = Doc.calque(id), L = d.calques, i = L.indexOf(c);
         if (a === 'edit') { this.editerCalque(c); return; }
+        if (a === 'deplier') { if (this.ouverts.has(id)) this.ouverts.delete(id); else this.ouverts.add(id); this.calques(); return; }
         if (a === 'suppr') { this.supprimerCalque(c); return; }
         if (a === 'nommage') {
           const on = e.target.checked;
@@ -65,6 +68,7 @@ const Panneaux = {
       });
       l.addEventListener('dblclick', e => { if (!e.target.dataset.a) this.editerCalque(Doc.calque(id)); });
     });
+    this.lierObjets(box);
     $('#c-ajouter').addEventListener('click', async () => {
       const v = $('#c-ajout').value;
       if (v === '__libre') {
@@ -74,6 +78,66 @@ const Panneaux = {
     });
     $('#c-tout-voir').addEventListener('click', () => Doc.tx('Afficher les calques', () => d.calques.forEach(c => { c.visible = true; })));
     $('#c-solo').addEventListener('click', () => Doc.tx('Isoler le calque', () => d.calques.forEach(c => { c.visible = c.id === d.actif; })));
+  },
+  /* ---------- éléments d'un calque (comme le panneau Calques et objets d'Inkscape) ---------- */
+  ouverts: new Set(),
+  MAX_OBJETS: 400,
+  iconeType: { path: '〰', rect: '▭', ellipse: '◯', text: 'T', mini: '⚑', image: '🖼', point: '📍' },
+  nomObjet(o) {
+    if (o.nom) return o.nom;
+    if (o.type === 'text') return '« ' + String(o.texte || '').split('\n')[0].slice(0, 30) + ' »';
+    return (typeof Nommage !== 'undefined' ? ({ path: 'Chemin', rect: 'Rectangle', ellipse: 'Ellipse', mini: 'Miniature', image: 'Image', point: 'Point' })[o.type] : o.type) || o.type;
+  },
+  objetsCalque(c) {
+    const L = Doc.d.objets.filter(o => o.calque === c.id).reverse();
+    const vus = L.slice(0, this.MAX_OBJETS);
+    return `<div class="objets-calque" data-cal="${c.id}">${vus.map(o => `<div class="ligne-objet ${Outils.sel.has(o.id) ? 'sel' : ''}" data-obj="${esc(o.id)}" title="Clic : sélectionner (Maj : ajouter) · double-clic sur le nom : renommer">
+        <span class="ic">${o.sym ? '⊕' : this.iconeType[o.type] || '•'}</span><span class="nom-o ${o.nom ? '' : 'sans'}">${esc(this.nomObjet(o))}</span>
+        <button data-oa="zoom" title="Centrer la vue sur l'élément">⌖</button><button data-oa="suppr" title="Supprimer l'élément">✕</button></div>`).join('')}
+      ${L.length > vus.length ? `<p class="note">… et ${L.length - vus.length} autres éléments (sélectionnez-les sur le plan).</p>` : ''}${L.length ? '' : '<p class="note">Calque vide.</p>'}</div>`;
+  },
+  lierObjets(box) {
+    $$('.ligne-objet', box).forEach(l => {
+      const id = l.dataset.obj;
+      l.addEventListener('click', e => {
+        const o = Doc.objet(id); if (!o) return;
+        const a = e.target.dataset.oa;
+        if (a === 'suppr') { e.stopPropagation(); if (Doc.modifiable(o)) Doc.tx('Supprimer', () => Doc.supprimer([id])); else UI.toast('Calque masqué ou verrouillé.', 'info'); return; }
+        if (a === 'zoom') { e.stopPropagation(); const b = View.bbox(o), m = Math.max(b.w, b.h, 40); View.ajuster({ x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }); }
+        if (e.target.tagName === 'INPUT') return;
+        if (Outils.outil !== 'select' && Outils.outil !== 'noeuds') Outils.choisir('select');
+        if (e.shiftKey || e.ctrlKey) Outils.basculer(id); else Outils.selectionner([id]);
+      });
+      const nom = l.querySelector('.nom-o');
+      nom.addEventListener('dblclick', e => { e.stopPropagation(); this.renommerEnLigne(l, Doc.objet(id)); });
+    });
+  },
+  renommerEnLigne(l, o) {
+    if (!o) return;
+    const span = l.querySelector('.nom-o');
+    const inp = document.createElement('input'); inp.className = 'renommer'; inp.value = o.nom || '';
+    span.replaceWith(inp); inp.focus(); inp.select();
+    let fait = false;
+    const valider = ok => {
+      if (fait) return; fait = true;
+      const v = inp.value.trim();
+      if (ok && v !== (o.nom || '')) this.renommer(o, v); else this.calques();
+    };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') valider(true); else if (e.key === 'Escape') valider(false); });
+    inp.addEventListener('blur', () => valider(true));
+  },
+  /* nom d'un élément : c'est aussi le texte de son étiquette (points, équipements) */
+  renommer(o, nom) {
+    if (nom && Doc.d.objets.some(x => x !== o && x.nom === nom)) UI.toast('⚠ Ce nom est déjà utilisé par un autre élément.', 'erreur');
+    Doc.tx('Renommer', () => { Doc.touch(o); if (nom) o.nom = nom; else delete o.nom; o.auto = false; });
+    Outils.changementSel();
+  },
+  /* sélection faite sur le plan : éléments surlignés dans les calques dépliés */
+  marquerSel() {
+    const box = $('#o-calques'); if (!box) return;
+    let premier = null;
+    $$('.ligne-objet', box).forEach(l => { const s = Outils.sel.has(l.dataset.obj); l.classList.toggle('sel', s); if (s && !premier) premier = l; });
+    if (premier && box.classList.contains('actif')) premier.scrollIntoView({ block: 'nearest' });
   },
   async demander(titre, libelle, val = '') {
     let v = null;
@@ -253,7 +317,7 @@ const Panneaux = {
   /* ---------- miniatures ---------- */
   minis() {
     const box = $('#o-minis');
-    const cfg = Doc.cfg; if (!cfg) return;
+    const cfg = Doc.cfg; if (!cfg || !box) return;
     const groupes = new Map();
     for (const m of cfg.miniatures) { const k = m.groupe || ''; if (!groupes.has(k)) groupes.set(k, []); groupes.get(k).push(m); }
     const nomG = k => { const c = cfg.calques.find(x => x.id === k); return c ? c.nom : 'Sans groupe (calque actif)'; };

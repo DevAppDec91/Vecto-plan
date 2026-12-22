@@ -19,6 +19,12 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   const mockOpen = f => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] }); }, f);
   await app.evaluate(({ dialog, shell }, out) => { dialog.showSaveDialog = async (w, o) => ({ canceled: false, filePath: out + '/' + String((o && o.defaultPath) || 'x').split(/[\\/]/).pop() }); shell.openPath = async () => ''; }, OUT);
   const E = (fn, arg) => win.evaluate(fn, arg);
+  const ouvrirMinis = async () => {
+    await win.click('[data-onglet=equip]');
+    await win.waitForSelector('#pe-minis');
+    await win.evaluate(() => { const d = document.querySelector('#pe-minis'); if (!d.open) d.open = true; });
+    await win.waitForSelector('#o-minis .mini-carte[data-id=m_prise]', { state: 'visible' });
+  };
   await win.waitForSelector('#vide');
   await shot('01_accueil');
 
@@ -166,8 +172,9 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.fill('#p-taille', '24'); await win.press('#p-taille', 'Tab');
   ok(await E(() => Doc.d.objets[Doc.d.objets.length - 1].taille === 24), 'taille du texte modifiée dans les propriétés');
 
-  // ---- miniatures : groupe = calque, nommage automatique
-  await win.click('[data-onglet=minis]');
+  // ---- miniatures (onglet Équipements, section « Autres pictogrammes ») : groupe = calque, nommage automatique
+  ok(!(await win.$('[data-onglet=minis]')), 'onglet Miniatures supprimé (pictogrammes dans l\'onglet Équipements)');
+  await ouvrirMinis();
   await win.click('.mini-carte[data-id=m_extincteur]');
   for (const [x, y] of [[200, 470], [260, 470]]) { const p = await ecran(x, y); await win.mouse.click(p[0], p[1]); }
   await win.click('.mini-carte[data-id=m_balise]');
@@ -178,7 +185,7 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   // nommage automatique décoché
   await win.click('[data-onglet=calques]');
   await win.uncheck('#c-nommage');
-  await win.click('[data-onglet=minis]'); await win.click('.mini-carte[data-id=m_prise]');
+  await ouvrirMinis(); await win.click('.mini-carte[data-id=m_prise]');
   { const p = await ecran(380, 470); await win.mouse.click(p[0], p[1]); }
   ok(await E(() => !Doc.d.objets[Doc.d.objets.length - 1].nom), 'sans la coche : pas de nom automatique');
   await win.click('[data-onglet=calques]'); await win.check('#c-nommage');

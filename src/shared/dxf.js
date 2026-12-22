@@ -233,7 +233,7 @@
       if (o.type === 'mini') {
         const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
         w(0, 'CIRCLE'); w(8, lay); w(10, X(cx)); w(20, Y(cy)); w(40, (Math.min(o.w, o.h) / 2 * k).toFixed(4)); n++;
-        const t = o.sym ? (o.sym.repere || String(o.sym.numero || '')) : (o.nom || '');
+        const t = o.nom || (o.sym ? (o.sym.repere || String(o.sym.numero || '')) : '');
         if (t) { w(0, 'TEXT'); w(8, lay); w(10, X(cx)); w(20, Y(o.y + o.h + o.h * 0.45)); w(40, (o.h * 0.35 * k).toFixed(4)); w(1, t); w(72, 1); w(11, X(cx)); w(21, Y(o.y + o.h + o.h * 0.45)); n++; }
       }
       if (o.piece && o.piece.libelle && p) {

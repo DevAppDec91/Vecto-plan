@@ -1,6 +1,14 @@
-# Vecto Plans 2.4.0
+# Vecto Plans 2.5.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.5.0 : calques dépliables, équipements nommés et illustrés, légende VLT personnalisable
+
+- **Calques dépliables, comme dans Inkscape** : le triangle ▸ d'un calque affiche ses éléments (du dessus vers le dessous). Clic : sélectionner l'élément sur le plan (Maj : ajouter à la sélection) ; **double-clic sur le nom : renommer** ; ⌖ centre la vue sur l'élément, ✕ le supprime. Les éléments sélectionnés sur le plan sont surlignés dans la liste.
+- **Onglet Miniatures supprimé** : tout se fait dans l'onglet **Équipements** (les autres pictogrammes sont dans la section repliable « ⚑ Autres pictogrammes »).
+- **Étiquette d'un équipement = son nom dans le calque** : un équipement placé va dans le calque du modèle qui lui correspond (Balise Gamma, CMP, CCE, APA…) et son étiquette affiche son nom. Renommer l'équipement (liste des calques, Propriétés) change l'étiquette ; changer l'étiquette (double-clic sur l'équipement → « Nom (étiquette) ») renomme l'équipement.
+- **Ajouter des équipements avec leur image** : Équipements → ⚙ Catalogue / ＋ Équipement… : image (PNG, JPEG, SVG…), libellé, préfixe du repère ; l'image d'un type existant peut aussi être changée (🖼). Le catalogue est enregistré dans la base partagée.
+- **Légende VLT personnalisable** : Équipements → 🖋 Légende VLT… : couleur d'écriture (couleurs du zonage RP proposées), police, taille, gras, avec aperçu ; appliqué au plan ouvert et, au choix, aux prochains plans.
 
 ## 2.4.0 : éléments du modèle (Modele2) — points repérés, étiquettes, balises, pictogrammes
 

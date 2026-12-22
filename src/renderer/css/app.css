@@ -261,3 +261,22 @@ button.petit { min-height: 22px; padding: 0 8px; font-size: 12px; }
 /* points repérés */
 .pt-apercu { display: inline-block; border: 1px solid #000; padding: 0 6px; font: bold 12px sans-serif; color: #000; line-height: 18px; }
 .pt-forme { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #000; vertical-align: middle; }
+/* calques dépliables : éléments du calque */
+.ligne-calque .deplier { width: 18px; padding: 0 !important; font-size: 12px !important; color: var(--doux); }
+.objets-calque { margin: 0 0 4px 22px; border-left: 2px solid #e2e8f0; padding-left: 4px; max-height: 320px; overflow: auto; }
+.ligne-objet { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.ligne-objet:hover { background: #f3f7f9; }
+.ligne-objet.sel { background: #dbeafe; outline: 1px solid #93c5fd; }
+.ligne-objet .ic { width: 16px; text-align: center; color: var(--doux); flex: none; }
+.ligne-objet .nom-o { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ligne-objet .nom-o.sans { color: var(--doux); font-style: italic; }
+.ligne-objet button { min-height: 20px; padding: 0 4px; border: 0; background: transparent; font-size: 12px; visibility: hidden; }
+.ligne-objet:hover button { visibility: visible; }
+.ligne-objet input.renommer { flex: 1; min-height: 20px; font-size: 12px; padding: 0 4px; }
+#pe-minis summary { cursor: pointer; font-weight: 600; margin: 8px 0 4px; }
+.ct-ic { width: 26px; height: 26px; object-fit: contain; vertical-align: middle; }
+/* noms de calques plus lisibles (boutons resserrés, motif dans l'infobulle) */
+.ligne-calque { gap: 3px; }
+.ligne-calque .nom { min-width: 80px; }
+.ligne-calque button { font-size: 12px !important; padding: 0 2px !important; }
+.ligne-calque .motif { display: none; }

@@ -142,7 +142,7 @@
           const mi = (doc.minis || {})[o.mini] || {};
           L.push(`  <use${com}${o.style && o.style.opacity < 1 ? ` style="opacity:${f(o.style.opacity, 2)}"` : ''} xlink:href="#${idMini[o.mini] || ''}" transform="${mat(m)}" vp:mini="${esc(o.mini)}" vp:miniNom="${esc(mi.nom || '')}" vp:x="${f(o.x)}" vp:y="${f(o.y)}" vp:w="${f(o.w)}" vp:h="${f(o.h)}" vp:rot="${f(o.rot || 0, 3)}" />`);
           if (o.sym) {
-            const t = o.sym.repere || String(o.sym.numero || ''), fs = Math.max(3, o.h * 0.42);
+            const t = o.nom || o.sym.repere || String(o.sym.numero || ''), fs = Math.max(3, o.h * 0.42);
             L.push(`  <text vp:deco="1" xml:space="preserve" style="font-size:${f(fs)}px;font-family:Arial;font-weight:bold;fill:#111827;stroke:#ffffff;stroke-width:${f(fs / 6)};paint-order:stroke" x="${f(o.x + o.w / 2)}" y="${f(o.y + o.h + fs)}" text-anchor="middle">${esc(t)}</text>`);
           }
         } else if (o.type === 'image') {

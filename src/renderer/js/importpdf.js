@@ -114,7 +114,7 @@ const ImportPdf = {
             const scan = PdfExtract.estScan(ext);
             const d = $('#i-diag', m); if (d) d.textContent = `${UI.nombre(vp.width / MM, 0)} × ${UI.nombre(vp.height / MM, 0)} mm · ${ext.nbSeg.toLocaleString('fr-FR')} segments vectoriels · ${ext.images} image(s) → ${scan ? 'plan scanné : tracé de l\'image conseillé' : 'plan vectoriel : tracés du PDF'}`;
             $('#i-img', m).style.opacity = scan || $('#i-mode', m).value === 'image' ? 1 : 0.5;
-          } catch (e) { console.error(e); }
+          } catch (e) { if (!e || e.name !== 'RenderingCancelledException') console.error(e); }   // aperçu annulé quand la fenêtre se ferme
         };
         if (pages > 1) {
           const box = $('#i-pages', m);

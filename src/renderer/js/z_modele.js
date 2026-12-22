@@ -164,7 +164,10 @@ const ZModele = {
         const m = Doc.cfg.miniatures.find(x => x.id === it.mini); if (!m) continue;
         if (!d.minis[m.id]) d.minis[m.id] = { id: m.id, nom: m.nom, groupe: m.groupe, largeur: m.largeur, image: m.image, motif: '' };
         Doc.ajouter({ type: 'mini', mini: m.id, calque: cal.id, x: it.x * k, y: it.y * k, w: it.w * k, h: it.h * k, rot: 0, nom: m.nom, origine: 'modele' }, { nommer: false });
-      } else Doc.ajouter({ type: 'text', calque: cal.id, x: it.x * k, y: it.y * k, taille: it.taille * k, gras: !!it.gras, police: it.police || 'Arial', texte: it.texte, rot: 0, style: { fill: it.fill || '#111827', stroke: 'none', sw: 0 }, origine: 'modele' }, { nommer: false });
+      } else {
+        const st = M.legende.style || {};
+        Doc.ajouter({ type: 'text', calque: cal.id, x: it.x * k, y: it.y * k, taille: st.taille ? st.taille * MM : it.taille * k, gras: st.gras ?? !!it.gras, police: st.police || it.police || 'Arial', texte: it.texte, rot: 0, style: { fill: st.fill || it.fill || '#111827', stroke: 'none', sw: 0 }, origine: 'modele' }, { nommer: false });
+      }
       n++;
     }
     return n;

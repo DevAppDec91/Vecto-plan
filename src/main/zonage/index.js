@@ -376,6 +376,7 @@ class ZonageService {
   }
   ouvrirDossier(dossier) { const dir = path.resolve(String(dossier || '')); if (!this.dossiersChoisis || !this.dossiersChoisis.has(dir)) throw new Error('Dossier non choisi.'); return this.shell.openPath(dir); }
   symbolIcon(file) {
+    if (/^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,/.test(String(file || ''))) return file;   // image ajoutée depuis le catalogue
     const f = path.join(__dirname, '..', '..', 'renderer', 'img', 'symboles', path.basename(String(file || '')));
     return fs.existsSync(f) ? this.lireFichier(f) : null;
   }
