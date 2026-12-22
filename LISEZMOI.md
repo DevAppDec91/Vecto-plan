@@ -1,6 +1,12 @@
-# Vecto Plans 2.1.0
+# Vecto Plans 2.1.1
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.1.1 : mise à jour par zip sans fenêtre « find »
+
+La mise à jour depuis un fichier .zip ouvrait des fenêtres noires (« find "12345" ») impossibles à fermer pendant l'installation. Le script d'installation est maintenant lancé dans une console cachée (correction reprise de SPRE Terrain) : plus aucune fenêtre ne s'affiche, l'application se ferme, se met à jour et se relance seule.
+
+**Pour installer la 2.1.1 depuis la 2.1.0 ou plus ancienne**, l'ancienne version contient encore le défaut : préférez la mise à jour à la main — quittez Vecto Plans, ouvrez `Vecto_Plans-2.1.1-mise-a-jour.zip`, copiez `Vecto_Plans\resources\app.asar` dans le dossier `resources` de votre installation en remplaçant l'ancien, relancez. Les mises à jour suivantes se feront sans fenêtre depuis l'application.
 
 ## 2.1.0 : PDF multipage, pages à cocher
 

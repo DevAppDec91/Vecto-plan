@@ -59,5 +59,8 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
 
   const sc = M.installScript({ pid: 123, exe: 'C:\\Outils\\Vecto_Plans\\Vecto_Plans.exe', resources: 'C:\\Outils\\Vecto_Plans\\resources', newAsar: 'C:\\x\\app-1.0.1.asar.new', marqueur: 'C:\\d\\ok.txt' });
   ok(/app\.asar\.bak/.test(sc) && /PID eq 123/.test(sc) && /\r\n/.test(sc) && /Vecto_Plans\.exe/.test(sc), "script d'installation Windows");
+  ok(/"%SYS%\\findstr\.exe"/.test(sc) && !/\| find /.test(sc) && /"%SYS%\\PING\.EXE"/.test(sc), 'script : commandes Windows par leur chemin complet (pas de « find » du PATH)');
+  const l = M.lanceur('C:\\Temp\\maj vp.cmd');
+  ok(l.cmd === 'cmd.exe' && !l.opts.detached && l.opts.windowsHide && /start "" \/b/.test(l.args[2]), 'lanceur : console cachée, non détaché (aucune fenêtre « find »)');
   console.log(`test_maj : ${n} contrôles OK`);
 })().catch(e => { console.error(e); process.exit(1); });
