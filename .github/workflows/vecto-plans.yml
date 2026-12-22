@@ -1,0 +1,161 @@
+name: Vecto Plans — build et release
+
+on:
+  push:
+    branches: [main]
+    tags: ['plans-v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Publier une release avec ce tag (ex. plans-v1.0.1) — laisser vide pour une simple compilation"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Analyse statique (ESLint)
+        run: npm run lint
+      - name: Tests automatiques (géométrie, vectorisation PDF, SVG Inkscape, mises à jour, base de zonage V6.9, Excel, Word, détection des pièces, DXF)
+        run: npm test
+      - name: Test d'interface (Electron sous Xvfb, PDF vectoriel et PDF scanné)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64 >/dev/null
+          SHOTS=$RUNNER_TEMP/shots xvfb-run -a -s "-screen 0 1440x900x24" node test/ui_smoke.js | tee $RUNNER_TEMP/ui.log
+          grep -q "ui_smoke : .* contrôles OK" $RUNNER_TEMP/ui.log
+      - name: Test d'interface du zonage (tableau, fiches Word, détection des pièces, équipements, base, PDF, DXF, OCR)
+        run: |
+          SHOTS=$RUNNER_TEMP/shots xvfb-run -a -s "-screen 0 1440x900x24" node test/ui_zonage.js | tee $RUNNER_TEMP/uiz.log
+          grep -q "ui_zonage : .* contrôles OK" $RUNNER_TEMP/uiz.log
+      - name: Captures du test d'interface
+        if: always()
+        continue-on-error: true   # quota de stockage des artefacts : ne bloque pas
+        uses: actions/upload-artifact@v4
+        with:
+          name: vecto-captures-test-interface
+          path: ${{ runner.temp }}/shots/*.png
+          if-no-files-found: ignore
+          retention-days: 1
+
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/plans-v') && github.ref_name || inputs.release_tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Test réel du script d'installation des mises à jour (Windows)
+        run: node test/test_installation_windows.js
+      - name: Compilation (electron-builder, dossier portable)
+        run: npm run build:win
+      - name: Assemblage du dossier Vecto_Plans
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Move-Item dist/win-unpacked package/Vecto_Plans
+          Copy-Item LISEZMOI.md package/Vecto_Plans/
+          Copy-Item build/icon.ico package/Vecto_Plans/Vecto_Plans.ico
+          # Programme = electron.exe OFFICIEL, non modifié (ni icône, ni version, ni fusibles) : même fichier à chaque version,
+          # donc la réputation / l'exclusion antivirus (Norton « Unproven.Insight ») reste acquise. Seul resources\app.asar change.
+          $ev = (Get-Content node_modules/electron/package.json | ConvertFrom-Json).version
+          # zip officiel d'Electron (release GitHub electron/electron), contrôlé avec le SHASUMS256.txt publié
+          gh release download "v$ev" -R electron/electron -p "electron-v$ev-win32-x64.zip" -p SHASUMS256.txt -D $env:RUNNER_TEMP --clobber
+          $zip = Join-Path $env:RUNNER_TEMP "electron-v$ev-win32-x64.zip"
+          $attendu = ((Get-Content (Join-Path $env:RUNNER_TEMP SHASUMS256.txt)) | Where-Object { $_ -match "electron-v$ev-win32-x64.zip$" }).Split(' ')[0].ToLower()
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $attendu) { throw "zip Electron officiel : empreinte inattendue" }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP electron-officiel) -Force
+          $officiel = Join-Path $env:RUNNER_TEMP electron-officiel/electron.exe
+          Copy-Item $officiel package/Vecto_Plans/Vecto_Plans.exe -Force
+          $off = (Get-FileHash $officiel -Algorithm SHA256).Hash.ToLower()
+          $exe = (Get-FileHash package/Vecto_Plans/Vecto_Plans.exe -Algorithm SHA256).Hash.ToLower()
+          if ($off -ne $exe) { throw "Vecto_Plans.exe différent de electron.exe officiel" }
+          # les autres fichiers du moteur (DLL, .pak…) doivent aussi être ceux du zip officiel
+          $diff = @()
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP electron-officiel) -File | Where-Object { $_.Extension -in '.dll', '.bin', '.dat', '.pak' } | ForEach-Object {
+            $cible = Join-Path package/Vecto_Plans $_.Name
+            if ((Test-Path $cible) -and ((Get-FileHash $cible).Hash -ne (Get-FileHash $_.FullName).Hash)) { $diff += $_.Name }
+          }
+          if ($diff.Count) { throw "Fichiers du moteur modifiés : $($diff -join ', ')" }
+          "EXE_SHA=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "ELECTRON_V=$ev" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "Vecto_Plans.exe = electron.exe officiel v$ev ($exe)"
+          Get-ChildItem package/Vecto_Plans | Select-Object Name, Length
+      - name: Archives zip (complète et mise à jour)
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          if ($env:RELEASE_TAG -and $env:RELEASE_TAG -ne "plans-v$version") { throw "Le tag $env:RELEASE_TAG ne correspond pas à la version $version de package.json" }
+          $name = "Vecto_Plans-$version-windows-x64.zip"
+          Compress-Archive -Path package/Vecto_Plans -DestinationPath $name -CompressionLevel Optimal
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name" | Out-File -Encoding ascii "$name.sha256"
+          "ZIP_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          # Zip de mise à jour : uniquement Vecto_Plans\resources\app.asar, pas de programme .exe
+          $upd = "Vecto_Plans-$version-mise-a-jour.zip"
+          New-Item -ItemType Directory -Force -Path maj/Vecto_Plans/resources | Out-Null
+          Copy-Item package/Vecto_Plans/resources/app.asar maj/Vecto_Plans/resources/
+          Compress-Archive -Path maj/Vecto_Plans -DestinationPath $upd -CompressionLevel Optimal
+          $h2 = (Get-FileHash $upd -Algorithm SHA256).Hash.ToLower()
+          "$h2  $upd" | Out-File -Encoding ascii "$upd.sha256"
+          "UPD_NAME=$upd" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Test de bout en bout de la mise à jour par zip (vraie application) et de l'aide .chm
+        run: node test/test_maj_e2e_windows.js package/Vecto_Plans ${{ env.UPD_NAME }}
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true   # quota de stockage : les fichiers sont publiés dans la release
+        with:
+          name: Vecto_Plans-windows
+          path: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+            ${{ env.UPD_NAME }}
+            ${{ env.UPD_NAME }}.sha256
+          retention-days: 1
+      - name: Publication de la release
+        if: env.RELEASE_TAG != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Vecto Plans ${{ env.RELEASE_TAG }}
+          make_latest: false
+          files: |
+            ${{ env.ZIP_NAME }}
+            ${{ env.ZIP_NAME }}.sha256
+            ${{ env.UPD_NAME }}
+            ${{ env.UPD_NAME }}.sha256
+            LISEZMOI.md
+          body: |
+            ## Vecto Plans ${{ env.RELEASE_TAG }}
+
+            Vectorisation de plans de locaux PDF (plans DAO et plans scannés), calques prédéfinis, fermeture automatique des portes, allègement du fichier, dessin façon Inkscape (rectangles, cercles, ellipses, courbes de Bézier, édition des nœuds et des segments), textes, miniatures avec nommage automatique, tableau récapitulatif (CSV) et export SVG type Inkscape.
+
+            **2.0 : intégration de PDF Room Vectorizer V6.9.** Même base SQLite que PRV (locale ou réseau partagée, hors ligne avec fusion à la reconnexion). Tableau de zonage radioprotection (règle V6.9, phases, statuts, colonnes figées), fiches Word F2-PR-026-K, import / export Excel (Complet et Zonage RP). Détection automatique des pièces et des ouvertures avec OCR intégré, équipements numérotés et coefficients, correspondances et couleurs de zonage, hachures, calibrage, légendes, calques fichiers, export PDF (A4 à A0, cartouche, listing) et DXF, vectorisation par lot.
+
+            **Première installation (portable, sans installateur) :** créez un dossier exclu de l'antivirus (ex. `C:\Outils\Vecto_Plans`), téléchargez-y **${{ env.ZIP_NAME }}**, décompressez-le sur place puis lancez `Vecto_Plans\Vecto_Plans.exe`. Aucun droit administrateur n'est nécessaire.
+
+            **Programme :** `Vecto_Plans.exe` est le programme Electron officiel v${{ env.ELECTRON_V }}, **non modifié** (SHA-256 `${{ env.EXE_SHA }}`). Il est identique d'une version à l'autre : une fois autorisé par l'antivirus, il le reste. Seul `resources\app.asar` change.
+
+            **Mise à jour d'une installation existante :** dans l'application, ⚙ Configuration → Mise à jour → « Installer depuis un fichier .zip… » avec **${{ env.UPD_NAME }}** (quelques Mo, sans programme .exe), ou « Rechercher une mise à jour » pour la télécharger depuis GitHub. Le programme `Vecto_Plans.exe` n'est pas remplacé, donc l'antivirus n'a pas de nouveau programme à analyser.
+
+            ⚠️ Version non signée : si Norton (« Unproven ») ou SmartScreen bloque le programme, excluez le dossier **avant** d'y télécharger le zip — voir LISEZMOI.md.
