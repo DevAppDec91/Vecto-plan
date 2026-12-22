@@ -2,9 +2,9 @@
    conversion en objets Vecto Plans ou en SVG (calque fichier), et écriture d'un DXF R12 du plan
    (calques, polylignes, cercles, textes ; coordonnées en millimètres réels, axe Y vers le haut). */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./geom'));
-  else root.Dxf = factory(root.Geom);
-})(typeof self !== 'undefined' ? self : this, function (G) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./geom'), require('./points'));
+  else root.Dxf = factory(root.Geom, root.Points);
+})(typeof self !== 'undefined' ? self : this, function (G, Pts) {
   'use strict';
   const MM = 72 / 25.4;
   const ACI = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#000000', 8: '#808080', 9: '#c0c0c0' };
@@ -221,6 +221,14 @@
       if (o.type === 'text') {
         const lignes = String(o.texte || '').split('\n');
         lignes.forEach((t, i) => { if (!t) return; w(0, 'TEXT'); w(8, lay); w(62, hexVersAci(st.fill)); w(10, X(o.x)); w(20, Y(o.y + i * o.taille * 1.25)); w(40, (o.taille * 0.72 * k).toFixed(4)); w(1, t); if (o.rot) w(50, (-o.rot).toFixed(3)); n++; });
+      }
+      if (o.type === 'point' && Pts) {
+        const P = Pts.primitives(o), c = P.cadre, cf = hexVersAci(P.s.couleur), cr = hexVersAci(P.s.fleche);
+        poly(lay, [[c.x, c.y], [c.x + c.w, c.y], [c.x + c.w, c.y + c.h], [c.x, c.y + c.h]], true, cf); n++;
+        w(0, 'CIRCLE'); w(8, lay); w(62, cf); w(10, X(o.x)); w(20, Y(o.y)); w(40, (P.marker.r * k).toFixed(4)); n++;
+        if (P.fleche) { poly(lay, [[P.fleche[0], P.fleche[1]], [P.fleche[2], P.fleche[3]]], false, cr); poly(lay, P.pointe, true, cr); n += 2; }
+        w(0, 'TEXT'); w(8, lay); w(62, 7); w(10, X(P.nom.x)); w(20, Y(P.nom.y)); w(40, (P.nom.taille * 0.72 * k).toFixed(4)); w(1, o.nom || ''); w(72, 1); w(11, X(P.nom.x)); w(21, Y(P.nom.y)); n++;
+        if (P.texte) { w(0, 'TEXT'); w(8, lay); w(10, X(P.texte.x)); w(20, Y(P.texte.y)); w(40, (P.texte.taille * 0.72 * k).toFixed(4)); w(1, o.texte); n++; }
       }
       if (o.type === 'mini') {
         const cx = o.x + o.w / 2, cy = o.y + o.h / 2;

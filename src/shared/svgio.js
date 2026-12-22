@@ -1,9 +1,9 @@
 /* Export SVG « type Inkscape » (calques inkscape:groupmode="layer", noms inkscape:label) et relecture.
    Les informations propres à Vecto Plans sont conservées dans des attributs vp:* : le fichier .svg est aussi le fichier de travail. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./geom'));
-  else root.SvgIO = factory(root.Geom);
-})(typeof self !== 'undefined' ? self : this, function (G) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./geom'), require('./points'));
+  else root.SvgIO = factory(root.Geom, root.Points);
+})(typeof self !== 'undefined' ? self : this, function (G, Pts) {
   'use strict';
   const NS = {
     svg: 'http://www.w3.org/2000/svg', xlink: 'http://www.w3.org/1999/xlink',
@@ -67,6 +67,7 @@
   function centreDe(o) {
     if (o.type === 'rect') return [o.x + o.w / 2, o.y + o.h / 2];
     if (o.type === 'ellipse') return [o.cx, o.cy];
+    if (o.type === 'point') return [o.x, o.y];
     if (o.type !== 'path' || !o.path || !o.path.sub.length) return null;
     let best = null;
     for (const s of o.path.sub) {
@@ -119,12 +120,16 @@
         ` vp:id="${esc(c.id)}" vp:couleur="${esc(c.couleur || '')}" vp:role="${esc(c.role || '')}" vp:motif="${esc(c.motif || '')}" vp:nommage="${c.nommage ? 1 : 0}" vp:cfg="${esc(c.cfg || '')}">`);
       for (const o of doc.objets) {
         if (o.calque !== c.id) continue;
-        const id = idSur(o.nom || o.id, pris, 'o');
+        const id = idSur(o.type === 'point' ? 'pt-' + (o.nom || o.id) : (o.nom || o.id), pris, 'o');
         const com = ` id="${id}"` + (o.nom ? ` inkscape:label="${esc(o.nom)}"` : '') +
           ` vp:id="${esc(o.id)}"` + (o.origine ? ` vp:origine="${esc(o.origine)}"` : '') + (o.role ? ` vp:role="${esc(o.role)}"` : '') +
           (o.cree ? ` vp:cree="${esc(o.cree)}"` : '') + (o.auto ? ' vp:auto="1"' : '') + (o.note ? ` vp:note="${esc(o.note)}"` : '') + dataDe(o);
         const sty = styleDe(o, idHach[o.id]);
-        if (o.type === 'path') L.push(`  <path${com} style="${sty}" d="${G.pathToD(o.path, prec)}" />`);
+        if (o.type === 'point') {
+          L.push(`  <g${com} vp:point="${esc(JSON.stringify({ x: o.x, y: o.y, lx: o.lx, ly: o.ly, texte: o.texte || '', pt: o.pt || {} }))}">`);
+          for (const l of Pts.svgEnfants(o, id)) L.push('   ' + l);
+          L.push('  </g>');
+        } else if (o.type === 'path') L.push(`  <path${com} style="${sty}" d="${G.pathToD(o.path, prec)}" />`);
         else if (o.type === 'rect') L.push(`  <rect${com} style="${sty}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}"` + (o.rx ? ` rx="${f(o.rx)}" ry="${f(o.rx)}"` : '') + (o.rot ? ` transform="rotate(${f(o.rot, 3)},${f(o.x + o.w / 2)},${f(o.y + o.h / 2)})"` : '') + ' />');
         else if (o.type === 'ellipse') L.push(`  <ellipse${com} style="${sty}" cx="${f(o.cx)}" cy="${f(o.cy)}" rx="${f(o.rx)}" ry="${f(o.ry)}"` + (o.rot ? ` transform="rotate(${f(o.rot, 3)},${f(o.cx)},${f(o.cy)})"` : '') + ' />');
         else if (o.type === 'text') {
@@ -297,6 +302,31 @@
       }
       return null;
     };
+    /* point repéré : groupe vp:point (Vecto Plans) ou groupe Inkscape du modèle (enfants -cadre, -marker, -nom) */
+    const enfant = (g, suf) => Array.from(g.children).find(e => String(e.getAttribute('id') || '').endsWith(suf));
+    const estPoint = g => vpa(g, 'point') || (enfant(g, '-marker') && enfant(g, '-cadre') && enfant(g, '-nom'));
+    const lirePoint = (g, gm, calque) => {
+      const base = { id: vpa(g, 'id') || nid(), calque: calque.id, type: 'point' };
+      const data = json(vpa(g, 'point'));
+      const lm = el => G.mul(gm, parseTransform(el.getAttribute('transform')));
+      const nomEl = enfant(g, '-nom');
+      const nom = ink(g, 'label') || (nomEl ? nomEl.textContent.trim() : '');
+      if (data && isFinite(data.x)) {
+        const a = G.ap(gm, data.x, data.y), b = G.ap(gm, data.lx, data.ly);
+        return Object.assign(base, { nom, x: a[0], y: a[1], lx: b[0], ly: b[1], texte: data.texte || '', pt: data.pt || {} });
+      }
+      const mk = enfant(g, '-marker'), cd = enfant(g, '-cadre'), tx = enfant(g, '-text');
+      const mm = lm(mk), cm = lm(cd), sc = G.scaleOf(mm) / MM, sc2 = G.scaleOf(cm) / MM;
+      const c = G.ap(mm, num(mk, 'cx'), num(mk, 'cy'));
+      const w = num(cd, 'width'), h = num(cd, 'height'), l = G.ap(cm, num(cd, 'x') + w / 2, num(cd, 'y') + h / 2);
+      const sm = parseStyle(mk), scd = parseStyle(cd), sn = nomEl ? parseStyle(nomEl) : {};
+      const fl = enfant(g, '-fleche'), sf = fl ? parseStyle(fl) : {};
+      const pt = { couleur: couleur(scd.fill || sm.fill || Pts.STYLE.couleur), w: w * sc2, h: h * sc2, r: (mk.localName === 'circle' ? num(mk, 'r') : num(mk, 'rx')) * sc,
+        swCadre: (parseFloat(scd['stroke-width']) || 0.26 * MM) * sc2, cadreTrait: couleur(scd.stroke || '#000000'), swMarker: (parseFloat(sm['stroke-width']) || 0.3 * MM) * sc, markerTrait: couleur(sm.stroke || '#000000') };
+      if (nomEl) Object.assign(pt, { taille: (parseFloat(sn['font-size']) || 3.6 * MM) * G.scaleOf(lm(nomEl)) / MM, police: (sn['font-family'] || 'sans-serif').replace(/['"]/g, ''), gras: /bold|[6-9]00/.test(sn['font-weight'] || ''), texteCouleur: couleur(sn.fill || '#000000') });
+      if (fl) Object.assign(pt, { fleche: couleur(sf.stroke || '#ff0000'), swFleche: (parseFloat(sf['stroke-width']) || 0.26 * MM) * G.scaleOf(lm(fl)) / MM });
+      return Object.assign(base, { nom, x: c[0], y: c[1], lx: l[0], ly: l[1], texte: tx ? tx.textContent.trim() : '', pt });
+    };
     const parcourir = (el, m, calque) => {
       for (const ch of Array.from(el.children)) {
         const t = ch.localName;
@@ -304,6 +334,10 @@
         if (t === 'g' || t === 'a' || t === 'switch') {
           const gm = G.mul(m, parseTransform(ch.getAttribute('transform')));
           if (ink(ch, 'groupmode') === 'layer') { parcourir(ch, gm, ajouterCalque(ch, ink(ch, 'label') || ch.getAttribute('id'))); continue; }
+          if (t === 'g' && estPoint(ch)) {
+            const o = lirePoint(ch, gm, calque || calqueRacine || (calqueRacine = ajouterCalque(root, 'Calque 1')));
+            if (o) { doc.objets.push(o); continue; }
+          }
           parcourir(ch, gm, calque || calqueRacine || (calqueRacine = ajouterCalque(root, 'Calque 1')));
           continue;
         }

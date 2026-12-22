@@ -125,8 +125,8 @@ const ZDetect = {
     const exclus = new Set(['pieces', 'textes', 'ouvertures', 'equipements', 'legende', 'hachures', 'fichier'].concat(v.ouvertures ? ['fermetures'] : []));
     const filtre = v.source === 'fond' ? (c => c.role === 'fond') : v.source === 'tout' ? (c => !['pieces', 'ouvertures', 'equipements', 'legende', 'fichier'].includes(c.role)) : (c => !exclus.has(c.role) && c.role !== 'fond');
     // objets exclus d'après leur nature (plan vectorisé avec le modèle : tout est dans « Locaux ») ; légende et équipements jamais pris
-    const filtreObjet = o => !(o.piece || o.sym || o.ouverture || o.origine === 'modele' || o.origine === 'legende' || o.origine === 'hachure') &&
-      (v.source !== 'vect' || (o.type !== 'text' && o.type !== 'mini' && o.type !== 'image' && !exclus.has(o.role || '')));
+    const filtreObjet = o => o.type !== 'point' && !(o.piece || o.sym || o.ouverture || o.origine === 'modele' || o.origine === 'legende' || o.origine === 'hachure') &&
+      (v.source !== 'vect' || (o.type !== 'text' && o.type !== 'mini' && o.type !== 'image' && o.type !== 'point' && !exclus.has(o.role || '')));
     const cv = await this.rendre(filtre, res, v.source !== 'vect', filtreObjet);
     const textes = this.textesDuPlan();
     prog(20, `Analyse de l'image (${cv.width} × ${cv.height} px)…`);

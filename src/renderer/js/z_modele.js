@@ -130,7 +130,9 @@ const ZModele = {
       cfg.miniatures.push({ id, nom: it.nom, groupe: g ? g.cfg : '', largeur: Math.max(3, Math.round(it.w / MM * 10) / 10), image: it.image, motif: '', modele: true });
       items.push({ type: 'mini', mini: id, x: it.x, y: it.y, w: it.w, h: it.h });
     }
-    cfg.modele = { nom: nomFichier, actif: true, largeur: a.largeur, hauteur: a.hauteur, calques: ids, locaux: locaux ? locaux.cfg : null, legende: { calque: legCal ? legCal.cfg : null, items } };
+    const anc = cfg.modele && cfg.modele.elements ? { elements: cfg.modele.elements, nomElements: cfg.modele.nomElements } : null;
+    cfg.modele = Object.assign({ nom: nomFichier, actif: true, largeur: a.largeur, hauteur: a.hauteur, calques: ids, locaux: locaux ? locaux.cfg : null, legende: { calque: legCal ? legCal.cfg : null, items } }, anc || {});
+    if (anc && typeof ZPoints !== 'undefined') ZPoints.appliquer(cfg);
     return cfg.modele;
   },
 
@@ -179,13 +181,20 @@ const ZModele = {
         <h4>Calques du modèle (du fond vers le dessus)</h4><p>${M.calques.map(c => `<span class="badge">${esc(c.nom)}${c.cfg === M.locaux ? ' ← plan vectorisé' : ''}${M.legende && c.cfg === M.legende.calque ? ' ← légende' : ''}</span>`).join(' ')}</p>
         <h4>Pictogrammes</h4><div class="minis-grille">${minis.map(m => `<div class="mini-carte" title="Calque : ${esc(nomCal(m.groupe))}"><img src="${m.image}"><span>${esc(m.nom)}</span><small class="note">${esc(nomCal(m.groupe))}</small></div>`).join('')}</div>`
       : '<div class="encart">Aucun modèle : les plans vectorisés utilisent les calques par défaut.</div>'}
-      <div class="boutons"><button id="mo-imp" class="primaire">📥 Importer un modèle SVG…</button><button id="mo-orig">↺ Modèle d'origine</button>${M ? '<button id="mo-del" class="danger">Supprimer le modèle</button>' : ''}</div>`;
+      ${M && M.elements ? `<h4>Éléments des calques (${esc(M.nomElements || '')})</h4><p class="note">Forme, couleurs, étiquette et nommage repris pour chaque élément placé dans ces calques (outil 📍 Point, touche O).</p>
+        <div class="z-liste">${Object.values(M.elements).map(e => `<div class="item"><b>${esc(e.nom)}</b><span class="t">${e.type === 'point' ? `<span class="pt-apercu" style="background:${esc(e.pt.couleur)}">${esc((e.motif || '').replace('{n}', '1'))}</span> point repéré, étiquette ${UI.nombre(e.pt.w, 2)} × ${UI.nombre(e.pt.h, 2)} mm, texte ${esc(e.pt.police || '')} ${UI.nombre(e.pt.taille, 1)} mm${e.pt.gras ? ' gras' : ''}, nommage ${esc(e.motif || '—')}` : e.type === 'forme' ? `<span class="pt-forme" style="background:${esc(e.forme.fill)};opacity:${e.forme.opacity}"></span> ellipse ${UI.nombre(e.forme.rx * 2, 1)} × ${UI.nombre(e.forme.ry * 2, 1)} mm` : `⚑ pictogramme ${UI.nombre(e.picto.largeur, 1)} mm`}</span></div>`).join('')}</div>` : ''}
+      <div class="boutons"><button id="mo-imp" class="primaire">📥 Importer un modèle SVG…</button><button id="mo-el">📥 Importer un modèle d'éléments…</button><button id="mo-el-orig">↺ Éléments d'origine</button><button id="mo-orig">↺ Modèle d'origine</button>${M ? '<button id="mo-del" class="danger">Supprimer le modèle</button>' : ''}</div>`;
     const charger = async (txt, nom) => {
       try { await this.installer(tmp, txt, nom); UI.toast(`Modèle « ${nom} » chargé : enregistrez la configuration.`, 'ok'); rendre(); } catch (e) { UI.erreur(e); }
     };
     const a = $('#mo-actif', box); if (a) a.addEventListener('change', () => { tmp.modele.actif = a.checked; });
     $('#mo-imp', box).onclick = async () => { const f = await api.z('openText', { titre: 'Modèle de plan (SVG Inkscape)', ext: 'svg' }); if (f) charger(f.texte, f.nom); };
     $('#mo-orig', box).onclick = async () => charger(await (await fetch('modeles/Modele.svg')).text(), 'Modele.svg');
+    const chargerEl = async (txt, nom) => {
+      try { await ZPoints.installer(tmp, txt, nom); UI.toast(`Éléments du modèle « ${nom} » chargés : enregistrez la configuration.`, 'ok'); rendre(); } catch (e) { UI.erreur(e); }
+    };
+    $('#mo-el', box).onclick = async () => { const f = await api.z('openText', { titre: 'Modèle des éléments (SVG Inkscape)', ext: 'svg' }); if (f) chargerEl(f.texte, f.nom); };
+    $('#mo-el-orig', box).onclick = async () => chargerEl(await (await fetch('modeles/Elements.svg')).text(), 'Modele2.svg');
     const del = $('#mo-del', box);
     if (del) del.onclick = () => { tmp.modele = null; tmp.miniatures = tmp.miniatures.filter(m => !m.modele); tmp.calques = tmp.calques.filter(c => !c.modele); rendre(); };
   }

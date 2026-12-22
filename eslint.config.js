@@ -5,7 +5,7 @@ const globals = require('globals');
 
 // objets partagés entre les scripts de l'interface (chargés à la suite dans index.html, sans modules)
 const PARTAGES = ['api', 'App', 'UI', 'Doc', 'View', 'Outils', 'Panneaux', 'ImportPdf', 'Config', 'Recap', 'Geom', 'Defaults', 'PdfExtract', 'Vectorize', 'SvgIO', 'Nommage', '$', '$$', 'esc', 'MM', 'SVGNS', 'Tools_contexte',
-  'Zonage', 'Dxf', 'Segmentation', 'Redressement', 'ZModele', 'ZExportPanneau', 'Z', 'ZB', 'Vues', 'ZTableau', 'ZFiche', 'ZFiches', 'ZPlanMini', 'ZCorresp', 'ZEquip', 'ZBase', 'ZPlan', 'ZFichiers', 'ZDetect', 'ZExport'];
+  'Zonage', 'Dxf', 'Segmentation', 'Redressement', 'ZModele', 'ZExportPanneau', 'Points', 'ZPoints', 'Z', 'ZB', 'Vues', 'ZTableau', 'ZFiche', 'ZFiches', 'ZPlanMini', 'ZCorresp', 'ZEquip', 'ZBase', 'ZPlan', 'ZFichiers', 'ZDetect', 'ZExport'];
 
 module.exports = [
   { ignores: ['node_modules/**', 'dist/**', 'package/**'] },
@@ -40,6 +40,6 @@ module.exports = [
   {
     // fonctions passées à win.evaluate() : exécutées dans la page
     files: ['test/ui_smoke.js', 'test/ui_zonage.js'],
-    languageOptions: { globals: { ...globals.browser, Doc: 'readonly', View: 'readonly', Outils: 'readonly', App: 'readonly', api: 'readonly', ZPlan: 'readonly', ZTableau: 'readonly', ZDetect: 'readonly', SvgIO: 'readonly', ZExportPanneau: 'readonly', Defaults: 'readonly' } }
+    languageOptions: { globals: { ...globals.browser, Doc: 'readonly', View: 'readonly', Outils: 'readonly', App: 'readonly', api: 'readonly', ZPlan: 'readonly', ZTableau: 'readonly', ZDetect: 'readonly', SvgIO: 'readonly', ZExportPanneau: 'readonly', Defaults: 'readonly', Points: 'readonly', ZPoints: 'readonly', Dxf: 'readonly', MM: 'readonly' } }
   }
 ];

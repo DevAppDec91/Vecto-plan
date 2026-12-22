@@ -91,6 +91,20 @@ const View = {
         if (did) e.setAttribute('href', '#' + did);
         break;
       }
+      case 'point': {
+        const P = Points.primitives(o), st = P.s, c = P.cadre;
+        e = UI.svg('g', { class: 'point-repere' });
+        if (P.fleche) {
+          UI.svg('path', { d: `M ${f(P.fleche[0])} ${f(P.fleche[1])} L ${f(P.fleche[2])} ${f(P.fleche[3])}`, fill: 'none', stroke: st.fleche, 'stroke-width': st.swFleche * MM }, e);
+          UI.svg('path', { d: 'M ' + P.pointe.map(q => f(q[0]) + ' ' + f(q[1])).join(' L ') + ' Z', fill: st.fleche, stroke: st.fleche, 'stroke-width': 0.1 * MM, 'stroke-linejoin': 'round' }, e);
+        }
+        UI.svg('rect', { x: c.x, y: c.y, width: c.w, height: c.h, fill: st.couleur, stroke: st.cadreTrait, 'stroke-width': st.swCadre * MM }, e);
+        const t = UI.svg('text', { x: P.nom.x, y: P.nom.y, 'font-size': P.nom.taille, 'font-family': st.police, 'font-weight': st.gras ? 'bold' : undefined, 'text-anchor': 'middle', fill: st.texteCouleur }, e);
+        t.textContent = o.nom || '';
+        UI.svg('circle', { cx: o.x, cy: o.y, r: P.marker.r, fill: st.couleur, stroke: st.markerTrait, 'stroke-width': st.swMarker * MM }, e);
+        if (P.texte) { const c2 = UI.svg('text', { x: P.texte.x, y: P.texte.y, 'font-size': P.texte.taille, 'font-family': st.police, 'font-weight': 'bold', fill: '#000', stroke: '#fff', 'stroke-width': 0.7 * MM, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill' }, e); c2.textContent = o.texte; }
+        break;
+      }
       case 'image': e = UI.svg('image', { x: o.x, y: o.y, width: o.w, height: o.h, preserveAspectRatio: 'none', opacity: o.opacite !== undefined ? o.opacite : undefined }); e.setAttribute('href', o.href); break;
       default: e = UI.svg('g');
     }
@@ -128,6 +142,7 @@ const View = {
     if (o.type === 'rect' || o.type === 'mini' || o.type === 'image') { x = o.x; y = o.y; w = o.w; h = o.h; if (o.rot) m = Geom.rot(o.rot, x + w / 2, y + h / 2); }
     else if (o.type === 'ellipse') { x = o.cx - o.rx; y = o.cy - o.ry; w = 2 * o.rx; h = 2 * o.ry; if (o.rot) m = Geom.rot(o.rot, o.cx, o.cy); }
     else if (o.type === 'text') { const b = this.boiteTexte(o); x = b.x; y = b.y; w = b.w; h = b.h; if (o.rot) m = Geom.rot(o.rot, o.x, o.y); }
+    else if (o.type === 'point') { const b = Points.bbox(o); x = b.x; y = b.y; w = b.w; h = b.h; }
     else return null;
     return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(p => Geom.ap(m, p[0], p[1]));
   },
@@ -179,6 +194,7 @@ const View = {
       if (Geom.hitPath(o.path, x, y, tol + (o.style && o.style.sw ? o.style.sw / 2 : 0))) return true;
       return plein && Geom.pointInPath(o.path, x, y);
     }
+    if (o.type === 'point') return !!Points.touche(o, x, y, tol);
     if (o.type === 'text' || o.type === 'mini' || o.type === 'image') { const c = this.coins(o); return Geom.pointInPoly(c, x, y); }
     if (o.type === 'rect' || o.type === 'ellipse') {
       const p = o.type === 'rect' ? Geom.rectPath(o.x, o.y, o.w, o.h, o.rx) : Geom.ellipsePath(o.cx, o.cy, o.rx, o.ry);

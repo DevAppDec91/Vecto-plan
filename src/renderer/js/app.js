@@ -8,6 +8,7 @@ const App = {
     View.init(); Outils.init(); Panneaux.init();
     if (typeof Vues !== 'undefined') { Vues.init(); ZPlan.init(); }
     if (typeof ZModele !== 'undefined') await ZModele.initialiser();
+    if (typeof ZPoints !== 'undefined') { ZPoints.init(); await ZPoints.initialiser(); }
     Outils.suggestionsCouleurs();
     Outils.chargerRatios();
     Doc.on(ev => {

@@ -159,7 +159,10 @@ const Panneaux = {
       if (o.type === 'text') h += `<div class="champ"><span>Texte</span><textarea id="p-txt" rows="3">${esc(o.texte)}</textarea></div>
         <div class="deux"><div class="champ"><span>Taille (pt)</span><input id="p-taille" type="number" step="0.5" min="0.5" value="${Math.round(o.taille * 100) / 100}"></div><div class="champ"><span>Couleur</span><input id="p-tcoul" type="color" value="${esc((o.style && o.style.fill) || '#000000')}"></div></div>
         <div class="deux"><div class="champ"><span>Police</span><select id="p-police">${['Arial', 'Calibri', 'Segoe UI', 'Times New Roman', 'Courier New'].map(f => `<option ${f === (o.police || 'Arial') ? 'selected' : ''}>${f}</option>`).join('')}</select></div><div class="champ"><span></span><label><input id="p-gras" type="checkbox" ${o.gras ? 'checked' : ''}> Gras</label></div></div>`;
-      if (o.type !== 'path') h += `<div class="champ"><span>Orientation</span><span style="display:flex;gap:4px;align-items:center"><input id="p-rot" type="number" step="1" value="${Math.round((o.rot || 0) * 100) / 100}">° <button data-r="-90">⟲</button><button data-r="90">⟳</button><button data-r="0">0°</button></span></div>`;
+      if (o.type === 'point') h += `<div class="champ"><span>Commentaire</span><input id="p-ptxt" value="${esc(o.texte || '')}" placeholder="affiché à côté du repère"></div>
+        <div class="champ"><span>Couleur</span><input id="p-pcoul" type="color" value="${esc(Points.style(o).couleur)}"></div>
+        <p class="note">Glisser l'étiquette la déplace seule ; glisser le repère déplace le point.</p>`;
+      if (o.type !== 'path' && o.type !== 'point') h += `<div class="champ"><span>Orientation</span><span style="display:flex;gap:4px;align-items:center"><input id="p-rot" type="number" step="1" value="${Math.round((o.rot || 0) * 100) / 100}">° <button data-r="-90">⟲</button><button data-r="90">⟳</button><button data-r="0">0°</button></span></div>`;
       if (o.type === 'path') {
         const nb = o.path.sub.reduce((t, s) => t + s.n.length, 0), ferme = o.path.sub.some(s => s.closed);
         const L = Geom.pathLength(o.path) / MM * ech / 1000;
@@ -207,6 +210,8 @@ const Panneaux = {
     });
     ['p-x', 'p-y', 'p-w', 'p-h', 'p-cx', 'p-cy', 'p-rx', 'p-ry', 'p-arr'].forEach(id => on(id, 'change', () => { geo(); this.props(); }));
     on('p-txt', 'change', e => maj('Texte', x => { x.texte = e.target.value; }));
+    on('p-ptxt', 'change', e => maj('Commentaire', x => { x.texte = e.target.value; }));
+    on('p-pcoul', 'change', e => maj('Couleur du point', x => { x.pt = Object.assign({}, x.pt, { couleur: e.target.value }); }));
     on('p-taille', 'change', e => maj('Taille du texte', x => { x.taille = Math.max(0.5, +e.target.value || 10); }));
     on('p-tcoul', 'change', e => maj('Couleur du texte', x => { x.style = Object.assign({}, x.style, { fill: e.target.value }); }));
     on('p-police', 'change', e => maj('Police', x => { x.police = e.target.value; }));

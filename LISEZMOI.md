@@ -1,6 +1,15 @@
-# Vecto Plans 2.3.0
+# Vecto Plans 2.4.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.4.0 : éléments du modèle (Modele2) — points repérés, étiquettes, balises, pictogrammes
+
+Le modèle des éléments (`Modele2.svg`, installé d'office) donne à chaque calque son élément type, repris pour tout ce qu'on y place :
+- **points repérés** (calques DeD - radiamètre, Frottis, Mousseline) : repère rond de la couleur du calque (bleu clair, vert clair, rose), **étiquette encadrée de la même couleur portant le nom, toujours avec la même écriture** (sans empattement, gras, 3,6 mm, cadre 11,68 × 5,01 mm) et **flèche rouge** de l'étiquette vers le repère ; **nommage du modèle** : RG1-1, RG1-2… / F1-1… / M1-1… (numéro suivant automatique, sans doublon) ; commentaire facultatif à côté du repère ;
+- **balises** (Balise Gamma, Balise aérosol) : rond rouge ou magenta semi-transparent à la taille du modèle ;
+- **pictogrammes** (APA, CMP, CCE, RPL, Tapis piégeant, Mousseline) : miniature du calque à la taille du modèle.
+
+Outil **📍 Point** (touche O) : choisissez le calque dans la barre de l'outil (le nom du prochain point est affiché), puis cliquez sur le plan ; pour un point, glissez du repère vers l'endroit où poser l'étiquette. Avec l'outil Sélection, glisser l'étiquette la déplace seule (la flèche suit), glisser le repère déplace le point ; double-clic : nom, commentaire, couleur. **↻ Harmoniser le calque** remet au modèle les éléments existants du calque (ronds dessinés à la main convertis en points repérés). Les points sont enregistrés dans le SVG avec la structure Inkscape du modèle (groupes `pt-RG1-1` : flèche, pointe, cadre, nom, repère), relus à l'ouverture, et exportés en PDF, PNG, JPEG et DXF. Configuration → 🧩 Modèle de plan montre les éléments de chaque calque et permet d'importer un autre modèle d'éléments.
 
 ## 2.3.0 : onglet Export, couleurs du zonage radioprotection
 

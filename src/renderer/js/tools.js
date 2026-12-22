@@ -254,6 +254,7 @@ const Outils = {
   /* applique une transformation affine à un objet (o0 : état de départ, o : objet modifié) */
   transformer(o0, o, M, { rot = 0, sx = 1, sy = 1 } = {}) {
     if (o.type === 'path') { o.path = Geom.transformPath(Geom.clonePath(o0.path), M); return; }
+    if (o.type === 'point') { const a = Geom.ap(M, o0.x, o0.y), b = Geom.ap(M, o0.lx, o0.ly); o.x = a[0]; o.y = a[1]; o.lx = b[0]; o.ly = b[1]; return; }
     if (o.type === 'text') {
       const a = Geom.ap(M, o0.x, o0.y); o.x = a[0]; o.y = a[1];
       o.taille = Math.max(0.5, o0.taille * Math.sqrt(Math.abs(sx * sy)));

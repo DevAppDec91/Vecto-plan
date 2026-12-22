@@ -258,3 +258,6 @@ button.petit { min-height: 22px; padding: 0 8px; font-size: 12px; }
 #o-export .liste-calques { max-height: 150px; overflow: auto; border: 1px solid var(--bord); border-radius: 6px; padding: 4px 6px; }
 #o-export .liste-calques label { display: block; }
 .cadre-export { position: fixed; border: 2px dashed #dc2626; background: rgba(220,38,38,.08); pointer-events: none; z-index: 50; }
+/* points repérés */
+.pt-apercu { display: inline-block; border: 1px solid #000; padding: 0 6px; font: bold 12px sans-serif; color: #000; line-height: 18px; }
+.pt-forme { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #000; vertical-align: middle; }

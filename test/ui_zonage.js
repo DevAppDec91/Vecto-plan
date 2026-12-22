@@ -294,6 +294,7 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.click('[data-onglet=export]');
   await win.waitForSelector('#o-export input[name=xp-partie][value=zone]');
   ok(await win.$$eval('#o-export input[name=xp-format]', i => i.map(x => x.value).join()) === 'pdf,svg,dxf,png,jpg', 'onglet Export : formats PDF, SVG, DXF, PNG, JPEG');
+  await win.check('#o-export input[name=xp-partie][value=tout]');
   await win.waitForSelector('#xp-apercu img');
   // zone tracée à la souris, export PNG
   await win.check('#o-export input[name=xp-partie][value=zone]');
@@ -355,6 +356,71 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   ok(/AC1009/.test(dxt) && (dxt.match(/POLYLINE/g) || []).length <= 2, 'export DXF de la sélection seule');
   await shot('z19_onglet_export');
   await win.click('[data-onglet=calques]');
+
+  // ---------------------------------------------------------------- éléments du modèle (Modele2) : points repérés, balises, pictogrammes
+  await E(() => { Outils.vider(); Doc.modifie = false; });
+  const el = await E(() => Doc.cfg.modele.elements);
+  const ded = el.dedradiametre, fro = el.frottis, mou = el.mousseline;
+  ok(ded && ded.type === 'point' && ded.motif === 'RG1-{n}' && ded.pt.couleur === '#b8deff' && fro.motif === 'F1-{n}' && fro.pt.couleur === '#dbffb8' && mou.motif === 'M1-{n}' && mou.pt.couleur === '#ffb8b8',
+    'modèle des éléments : nommage RG1-n / F1-n / M1-n et couleurs des calques DeD - radiamètre, Frottis, Mousseline');
+  ok(Math.abs(ded.pt.w - 11.68) < 0.02 && Math.abs(ded.pt.h - 5.006) < 0.02 && Math.abs(ded.pt.taille - 3.6) < 0.01 && ded.pt.gras && ded.pt.police === 'sans-serif' && Math.abs(ded.pt.r - 1.4) < 0.01 && ded.pt.fleche === '#ff0000',
+    `étiquette du modèle : cadre ${ded.pt.w} × ${ded.pt.h} mm, texte gras ${ded.pt.police} ${ded.pt.taille} mm, repère ${ded.pt.r} mm, flèche rouge`);
+  ok(el.balisegamma.type === 'forme' && el.balisegamma.forme.fill === '#ff0000' && el.balisegamma.forme.opacity < 0.6 && el.baliseaerosol.forme.fill === '#ff00ff' && el.apa.type === 'picto' && mou.picto,
+    'balises : ellipses rouge / magenta semi-transparentes ; APA, Mousseline : pictogrammes à la taille du modèle');
+  const cfgDed = await E(() => Doc.cfg.calques.find(c => c.nom === 'DeD - radiamètre'));
+  ok(cfgDed.motif === 'RG1-{n}' && cfgDed.nommage && cfgDed.couleur === '#b8deff', 'calque DeD - radiamètre : nommage RG1-{n} et couleur du modèle');
+  await win.keyboard.press('o');
+  await win.waitForSelector('#cp-cal');
+  const idDed = await E(() => Doc.cfg.calques.find(c => c.nom === 'DeD - radiamètre').id);
+  await win.selectOption('#cp-cal', idDed);
+  await win.waitForSelector('#contexte .pt-apercu:has-text("RG1-1")');
+  const pA = await ecran(250, 400), pB = await ecran(330, 420), pB2 = await ecran(330, 470);
+  await win.mouse.click(pA[0], pA[1]);
+  await win.mouse.move(pB[0], pB[1]); await win.mouse.down(); await win.mouse.move(pB2[0], pB2[1], { steps: 6 }); await win.mouse.up();
+  const pts = await E(() => Doc.d.objets.filter(o => o.type === 'point').map(o => ({ nom: o.nom, cal: Doc.calque(o.calque).nom, x: Math.round(o.x), y: Math.round(o.y), lx: Math.round(o.lx), ly: Math.round(o.ly) })));
+  ok(pts.length === 2 && pts[0].nom === 'RG1-1' && pts[1].nom === 'RG1-2' && pts.every(p => p.cal === 'DeD - radiamètre') && pts[1].lx === 330 && pts[1].ly === 470, 'outil Point : RG1-1 (clic), RG1-2 (étiquette glissée) dans DeD - radiamètre ' + JSON.stringify(pts));
+  const rendu = await E(() => { const o = Doc.d.objets.filter(x => x.type === 'point')[1], g = document.querySelector(`[data-id="${o.id}"]`); const r = g.querySelector('rect'), t = g.querySelector('text'), c = g.querySelector('circle');
+    return { fill: r.getAttribute('fill'), w: +r.getAttribute('width') / MM, fs: +t.getAttribute('font-size') / MM, fw: t.getAttribute('font-weight'), txt: t.textContent, cf: c.getAttribute('fill'), fl: g.querySelectorAll('path').length }; });
+  ok(rendu.fill === '#b8deff' && Math.abs(rendu.w - 11.68) < 0.01 && Math.abs(rendu.fs - 3.6) < 0.01 && rendu.fw === 'bold' && rendu.txt === 'RG1-2' && rendu.cf === '#b8deff' && rendu.fl === 2, 'étiquette identique au modèle (cadre 11,68 mm, texte gras 3,6 mm, repère, flèche et pointe) ' + JSON.stringify(rendu));
+  for (const [nom, attendu, coul] of [['Frottis', 'F1-1', '#dbffb8'], ['Mousseline', 'M1-1', '#ffb8b8']]) {
+    const id = await E(n => Doc.cfg.calques.find(c => c.nom === n).id, nom);
+    await win.selectOption('#cp-cal', id);
+    const q = await ecran(450, 380 + (nom === 'Frottis' ? 0 : 80));
+    await win.mouse.click(q[0], q[1]);
+    const o = await E(() => { const x = Doc.d.objets[Doc.d.objets.length - 1]; return { nom: x.nom, c: Points.style(x).couleur, cal: Doc.calque(x.calque).nom }; });
+    ok(o.nom === attendu && o.c === coul && o.cal === nom, `${nom} : point ${o.nom} couleur ${o.c}`);
+  }
+  const idBg = await E(() => Doc.cfg.calques.find(c => c.nom === 'Balise Gamma').id);
+  await win.selectOption('#cp-cal', idBg);
+  const qb = await ecran(560, 380); await win.mouse.click(qb[0], qb[1]);
+  const bg = await E(() => { const x = Doc.d.objets[Doc.d.objets.length - 1]; return { t: x.type, f: x.style.fill, o: x.style.opacity, r: x.rx / MM, cal: Doc.calque(x.calque).nom }; });
+  ok(bg.t === 'ellipse' && bg.f === '#ff0000' && bg.o < 0.6 && Math.abs(bg.r - el.balisegamma.forme.rx) < 0.01 && bg.cal === 'Balise Gamma', 'Balise Gamma : ellipse rouge semi-transparente du modèle ' + JSON.stringify(bg));
+  await shot('z20_points_modele');
+  // sélection : glisser l'étiquette la déplace seule
+  await win.click('[data-outil=select]');
+  const av = await E(() => { const o = Doc.d.objets.find(x => x.nom === 'RG1-1'); return { x: o.x, y: o.y, lx: o.lx, ly: o.ly }; });
+  const e1 = await ecran(av.lx, av.ly), e2 = await ecran(av.lx - 40, av.ly - 20);
+  await win.mouse.move(e1[0], e1[1]); await win.mouse.down(); await win.mouse.move(e2[0], e2[1], { steps: 5 }); await win.mouse.up();
+  const ap = await E(() => { const o = Doc.d.objets.find(x => x.nom === 'RG1-1'); return { x: o.x, y: o.y, lx: o.lx, ly: o.ly }; });
+  ok(ap.x === av.x && ap.y === av.y && Math.abs(ap.lx - (av.lx - 40)) < 1 && Math.abs(ap.ly - (av.ly - 20)) < 1, 'glisser l\'étiquette : seule l\'étiquette bouge, la flèche suit');
+  // harmoniser : un rond dessiné à la main dans le calque devient un point repéré
+  await E(() => { const c = Doc.calqueParCfg(Doc.cfg.calques.find(k => k.nom === 'DeD - radiamètre').id); Doc.tx('t', () => Doc.ajouter({ type: 'ellipse', calque: c.id, cx: 300, cy: 300, rx: 6, ry: 6, rot: 0, style: { fill: '#00ff00', stroke: '#000', sw: 1 } }, { nommer: false })); Doc.d.actif = c.id; });
+  await win.keyboard.press('o');
+  await win.waitForSelector('#contexte [data-cp=harm]');
+  await win.click('#contexte [data-cp=harm]');
+  const har = await E(() => Doc.d.objets.filter(o => Doc.calque(o.calque).nom === 'DeD - radiamètre').map(o => o.type + ':' + o.nom));
+  ok(har.length === 3 && har.every(h => h.startsWith('point:')) && har.includes('point:RG1-3'), 'harmoniser le calque : rond converti en point RG1-3 ' + har);
+  // SVG Inkscape : structure du modèle, relecture
+  const sx = await E(() => SvgIO.exportSvg(Doc.d, {}));
+  ok(/<g id="pt-RG1-2" inkscape:label="RG1-2"/.test(sx) && /id="pt-RG1-2-cadre"[^>]*fill:#b8deff/.test(sx) && /id="pt-RG1-2-nom"[^>]*font-weight:bold/.test(sx) && /id="pt-RG1-2-marker"/.test(sx) && /id="pt-RG1-2-fleche"/.test(sx), 'export SVG : groupes pt-RG1-2 (-fleche, -pointe, -cadre, -nom, -marker) comme le modèle');
+  const rel = await E(t => { const d = SvgIO.importSvg(new DOMParser().parseFromString(t, 'image/svg+xml')); return d.objets.filter(o => o.type === 'point').map(o => o.nom + ':' + Math.round(o.lx)); }, sx);
+  ok(rel.length === 5 && rel.includes('RG1-2:330'), 'relecture du SVG : points repérés retrouvés ' + rel);
+  const m2 = await E(async () => { const t = await (await fetch('modeles/Elements.svg')).text(); const d = SvgIO.importSvg(new DOMParser().parseFromString(t, 'image/svg+xml')); const p = d.objets.filter(o => o.type === 'point'); return { n: p.length, ex: p.slice(0, 2).map(o => o.nom + ' ' + o.pt.couleur) }; });
+  ok(m2.n >= 30 && /RG1-1 #b8deff/.test(m2.ex[0]), `SVG Inkscape du modèle relu : ${m2.n} points repérés (${m2.ex})`);
+  const dxp = await E(() => Dxf.exporter(Doc.d).texte);
+  ok(/\nRG1-2\r/.test(dxp) && /CIRCLE/.test(dxp), 'export DXF : cadre, repère, flèche et nom des points');
+  await win.click('[data-outil=select]');
+  await E(() => { Doc.modifie = false; });
 
   // ---------------------------------------------------------------- correspondance, équipements, base
   await win.click('[data-vue=corresp]');

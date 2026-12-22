@@ -40,11 +40,11 @@
     return suivant(analyse(motif, ctx, nomsExistants));
   }
 
-  const TYPES = { path: 'Chemin', rect: 'Rectangle', ellipse: 'Ellipse', text: 'Texte', mini: 'Miniature', image: 'Image' };
+  const TYPES = { path: 'Chemin', rect: 'Rectangle', ellipse: 'Ellipse', text: 'Texte', mini: 'Miniature', image: 'Image', point: 'Point repéré' };
   function centre(o) {
     if (o.type === 'rect' || o.type === 'mini' || o.type === 'image') return [o.x + o.w / 2, o.y + o.h / 2];
     if (o.type === 'ellipse') return [o.cx, o.cy];
-    if (o.type === 'text') return [o.x, o.y];
+    if (o.type === 'text' || o.type === 'point') return [o.x, o.y];
     if (o.type === 'path' && o.path) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const s of o.path.sub) for (const n of s.n) { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); }
