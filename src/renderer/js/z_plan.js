@@ -157,11 +157,17 @@ const ZPlan = {
   etiquette(o) { return o.nom || (o.sym && (o.sym.repere || String(o.sym.numero || ''))) || ''; },
   /* calque d'un type d'équipement : calque du modèle du même nom ou des mêmes initiales (Balise Gamma, CMP = Contrôleur main pied…) */
   calquePourType(t) {
+    const choisi = (Doc.cfg.equipCalques || {})[t.code];   // calque défini dans le catalogue
+    if (choisi && Doc.cfg.calques.some(c => c.id === choisi)) return Doc.calqueParCfg(choisi) || Doc.ajouterCalqueCfg(choisi);
     const n = ZModele.norm(t.label), ini = ZModele.initiales(t.label);
     const ok = c => { const k = ZModele.norm(c.nom); return k && k !== 'locaux' && !k.includes('legende') && (k === n || k === ini || (k.length > 3 && n.startsWith(k))); };
     const dansPlan = Doc.d.calques.find(ok); if (dansPlan) return dansPlan;
     const cfg = Doc.cfg.calques.find(c => c.modele && ok(c)) || ((Doc.cfg.modele && Doc.cfg.modele.calques) || []).map(c => Doc.cfg.calques.find(k => k.id === c.cfg)).find(c => c && ok(c));
     return cfg ? Doc.ajouterCalqueCfg(cfg.id) : null;
+  },
+  nomCalqueType(t) {
+    const id = (Doc.cfg.equipCalques || {})[t.code], c = id && Doc.cfg.calques.find(k => k.id === id);
+    return c ? c.nom : 'automatique';
   },
   prochainNumero() { return this.symboles().reduce((m, o) => Math.max(m, parseInt(o.sym.numero, 10) || 0), 0) + 1; },
   miniPourType(t) {
@@ -257,7 +263,7 @@ const ZPlan = {
     const types = await this.types();
     const L = this.symboles();
     box.innerHTML = `<p class="note">Choisissez un type puis cliquez sur le plan (outil ⊕ Équipement, touche Q). Numérotation automatique ; repère = préfixe + numéro. Double-clic sur un équipement : description, fréquence de relevé, coefficients.</p>
-      <div class="minis-grille">${types.map(t => `<div class="mini-carte sym-carte ${this.typeChoisi === t.code ? 'actif' : ''}" data-t="${esc(t.code)}" title="${esc(t.label)} (${esc(t.prefix)})"><img src="${esc(this.icones[t.code])}"><span>${esc(t.label)}</span></div>`).join('')}</div>
+      <div class="minis-grille">${types.map(t => `<div class="mini-carte sym-carte ${this.typeChoisi === t.code ? 'actif' : ''}" data-t="${esc(t.code)}" title="${esc(t.label)} (${esc(t.prefix)}) → calque ${esc(this.nomCalqueType(t))}"><img src="${esc(this.icones[t.code])}"><span>${esc(t.label)}</span></div>`).join('')}</div>
       <div class="boutons"><button id="pe-renum" title="Par type, puis de haut en bas et de gauche à droite">🔢 Renuméroter</button><button id="pe-leg">📋 Légende</button><button id="pe-cat" title="Types d'équipement : libellé, préfixe, image, coefficients ; ajouter un équipement avec son image">⚙ Catalogue / ＋ Équipement…</button><button id="pe-vlt" title="Couleur d'écriture, police et taille des libellés de la légende VLT">🖋 Légende VLT…</button></div>
       <details id="pe-minis" ${this.minisOuverts ? 'open' : ''}><summary>⚑ Autres pictogrammes (miniatures)</summary><div id="o-minis"></div></details>
       <h3>Équipements du plan (${L.length})</h3>

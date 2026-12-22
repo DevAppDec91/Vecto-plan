@@ -1,6 +1,10 @@
-# Vecto Plans 2.5.0
+# Vecto Plans 2.5.1
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.5.1 : calque de chaque équipement
+
+Équipements → ⚙ Catalogue / ＋ Équipement… : nouvelle colonne **Calque** pour choisir le calque où chaque type d'équipement se place sur le plan (aussi pour un nouvel équipement). « Automatique » garde le comportement précédent (calque du modèle du même nom, sinon Équipements). Le calque choisi est rappelé dans l'infobulle de chaque équipement de l'onglet.
 
 ## 2.5.0 : calques dépliables, équipements nommés et illustrés, légende VLT personnalisable
 

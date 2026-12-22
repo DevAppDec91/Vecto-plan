@@ -472,6 +472,9 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.click('#ct-imgb');
   await win.waitForSelector('#ct-img:not([hidden])');
   await win.fill('#ct-label', 'Balise neutron'); await win.fill('#ct-prefix', 'BN');
+  ok(await win.$$eval('#ct thead th', t => t.map(x => x.textContent).includes('Calque')), 'catalogue : colonne Calque');
+  await win.selectOption('#ct-cal', await E(() => Doc.cfg.calques.find(c => c.nom === 'Point de collecte').id));
+  await win.selectOption('#ct tbody tr[data-code=apa] [data-cal]', await E(() => Doc.cfg.calques.find(c => c.nom === 'Zonage RP').id));
   await win.click('#modale footer [data-r=ok]');
   await win.waitForSelector('.sym-carte[data-t=balise_neutron]', { timeout: 15000 });
   const bn = await E(async () => { const t = (await api.z('symbolTypes')).find(x => x.code === 'balise_neutron'); return { pre: t.prefix, img: String(t.icon_file).slice(0, 22), carte: document.querySelector('.sym-carte[data-t=balise_neutron] img').src.slice(0, 22) }; });
@@ -480,6 +483,10 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   { const q = await ecran(640, 450); await win.mouse.click(q[0], q[1]); }
   const bnp = await E(() => { const o = Outils.objets()[0]; return { nom: o.nom, img: (Doc.d.minis[o.mini] || {}).image.slice(0, 22) }; });
   ok(/^BN-\d+$/.test(bnp.nom) && bnp.img === 'data:image/png;base64,', 'équipement placé avec son image ' + bnp.nom);
+  ok(await E(() => Doc.calque(Outils.objets()[0].calque).nom) === 'Point de collecte', 'nouvel équipement placé dans le calque choisi au catalogue (Point de collecte)');
+  await win.click('.sym-carte[data-t=apa]');
+  { const q = await ecran(680, 450); await win.mouse.click(q[0], q[1]); }
+  ok(await E(() => Doc.calque(Outils.objets()[0].calque).nom) === 'Zonage RP', 'APA placé dans le calque choisi au catalogue (Zonage RP) au lieu du calque APA');
   await shot('z22_equipements');
   // ---------------------------------------------------------------- légende VLT : couleur d'écriture, police, taille
   await win.click('#pe-vlt');

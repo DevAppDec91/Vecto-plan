@@ -123,19 +123,25 @@ const ZEquip = {
     for (const t of types) icones[t.code] = (typeof ZPlan !== 'undefined' && ZPlan.icones[t.code]) || (t.icon_file ? await ZB.run('symbolIcon', t.icon_file) : '') || '';
     const images = {};
     let nouvelleImage = '';
-    const ligne = t => `<tr data-code="${esc(t.code)}"><td><img class="ct-ic" src="${esc(icones[t.code] || '')}" alt=""> <button data-img="${esc(t.code)}" title="Choisir l'image de l'équipement">🖼</button></td><td><code>${esc(t.code)}</code></td><td><input data-k="label" value="${esc(t.label)}"></td><td><input data-k="prefix" value="${esc(t.prefix || '')}" style="width:70px"></td>
+    // calque où se place chaque équipement : réglage du poste (configuration), « automatique » = calque du même nom
+    const choixCal = Doc.cfg.calques.filter(c => !['fond', 'fichier'].includes(c.role));
+    const selCal = (val, attr) => `<select ${attr} title="Calque où l'équipement est placé sur le plan"><option value="">Automatique</option>${choixCal.map(c => `<option value="${esc(c.id)}" ${c.id === val ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>`;
+    const cals = Doc.cfg.equipCalques || {};
+    const ligne = t => `<tr data-code="${esc(t.code)}"><td><img class="ct-ic" src="${esc(icones[t.code] || '')}" alt=""> <button data-img="${esc(t.code)}" title="Choisir l'image de l'équipement">🖼</button></td><td><code>${esc(t.code)}</code></td><td><input data-k="label" value="${esc(t.label)}"></td><td>${selCal(cals[t.code] || '', 'data-cal')}</td><td><input data-k="prefix" value="${esc(t.prefix || '')}" style="width:70px"></td>
       <td><input type="color" data-k="color" value="${/^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '#ff0000'}"></td><td><input type="checkbox" data-k="is_balise" ${+t.is_balise ? 'checked' : ''}></td>
       <td><input data-k="coefficients_defaut" value="${esc(t.coefficients_defaut || '')}" placeholder="Kp,Kd,…"></td><td><input type="number" data-k="ordre" value="${esc(t.ordre || 0)}" style="width:60px"></td></tr>`;
     const r = await UI.modale({ titre: 'Catalogue des types d\'équipement', html: `<p class="note">Partagé par tous les postes (base). Le préfixe forme le repère (ex. BG-03). Les types sans icône sont dessinés par un disque de la couleur choisie.</p>
-      <table class="grille" id="ct"><thead><tr><th>Image</th><th>Code</th><th>Libellé</th><th>Préfixe</th><th>Couleur</th><th>Balise</th><th>Coefficients par défaut</th><th>Ordre</th></tr></thead><tbody>${types.map(ligne).join('')}</tbody></table>
-      <h4>＋ Nouvel équipement</h4><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><img class="ct-ic" id="ct-img" src="" alt="" hidden><button id="ct-imgb">🖼 Image…</button><input id="ct-label" placeholder="libellé (ex. Balise neutron)" style="flex:1"><input id="ct-prefix" placeholder="préfixe" style="width:80px"><input id="ct-code" placeholder="code (facultatif)" style="width:150px"></div>`,
+      <table class="grille" id="ct"><thead><tr><th>Image</th><th>Code</th><th>Libellé</th><th>Calque</th><th>Préfixe</th><th>Couleur</th><th>Balise</th><th>Coefficients par défaut</th><th>Ordre</th></tr></thead><tbody>${types.map(ligne).join('')}</tbody></table>
+      <h4>＋ Nouvel équipement</h4><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><img class="ct-ic" id="ct-img" src="" alt="" hidden><button id="ct-imgb">🖼 Image…</button><input id="ct-label" placeholder="libellé (ex. Balise neutron)" style="flex:1">${selCal('', 'id="ct-cal"')}<input id="ct-prefix" placeholder="préfixe" style="width:80px"><input id="ct-code" placeholder="code (facultatif)" style="width:150px"></div>`,
     onOpen: m => {
       $$('[data-img]', m).forEach(b => { b.onclick = async () => { try { const u = await this.choisirImage(); if (u) { images[b.dataset.img] = u; b.previousElementSibling.src = u; } } catch (e) { UI.erreur(e); } }; });
       $('#ct-imgb', m).onclick = async () => { try { const u = await this.choisirImage(); if (u) { nouvelleImage = u; $('#ct-img', m).src = u; $('#ct-img', m).hidden = false; } } catch (e) { UI.erreur(e); } };
     },
     boutons: [{ id: 'non', texte: 'Annuler' }, { id: 'ok', texte: '💾 Enregistrer', primaire: true, avant: async m => {
+      const map = {};
       for (const tr of $$('#ct tbody tr', m)) {
         const t = Object.assign({}, types.find(x => x.code === tr.dataset.code));
+        const sc = $('[data-cal]', tr); if (sc && sc.value) map[t.code] = sc.value;
         $$('[data-k]', tr).forEach(i => { t[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? 1 : 0) : i.value; });
         t.icon_file = images[t.code] || t.icon_file || '';
         await ZB.call('saveSymbolType', t);
@@ -147,7 +153,10 @@ const ZEquip = {
         while (types.some(x => x.code === code)) code += '_2';
         const prefix = $('#ct-prefix', m).value.trim() || label.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 4);
         await ZB.call('saveSymbolType', { code, label, prefix, color: '#2563eb', is_balise: 0, coefficients_defaut: '', ordre: types.length + 1, icon_file: nouvelleImage });
+        if ($('#ct-cal', m).value) map[code] = $('#ct-cal', m).value;
       }
+      const cfg = structuredClone(Doc.cfg); cfg.equipCalques = map;
+      Doc.cfg = await api.setConfig(cfg);
     } }] });
     if (r === 'ok') {
       UI.toast('Catalogue enregistré.', 'ok'); this.types = await ZB.run('symbolTypes') || this.types;
