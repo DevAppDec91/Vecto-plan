@@ -168,7 +168,7 @@ async function testMaj() {
     let sha = null; try { const m = /([0-9a-f]{64})/i.exec(fs.readFileSync(f + '.sha256', 'utf8')); sha = m ? m[1] : null; } catch (e) {}
     const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR });
     log(`Test mise à jour : zip ${path.basename(f)} → version ${r.version}${sha ? ' (SHA-256 vérifié)' : ''}${r.plusRecente ? '' : ' (pas plus récente : rien à faire)'}.`);
-    if (!r.plusRecente) return;
+    if (!r.plusRecente) { fs.promises.unlink(r.file).catch(() => {}); return; }
     majPrete = r;
     const res = lancerScript({ newAsar: r.file });
     log('Test mise à jour : installation ' + (res.ok ? 'lancée' : 'refusée : ' + res.msg));
@@ -355,6 +355,8 @@ app.whenReady().then(() => {
   log(`Démarrage Vecto Plans ${app.getVersion()} · données : ${DATA_DIR}`);
   createWindow();
   zonagePret = ZONAGE.init().catch(e => { log('Zonage : ' + e.message); throw e; });
+  // fichiers de mise à jour préparés lors d'une session précédente et jamais installés
+  fs.promises.readdir(MAJ_DIR).then(L => L.filter(f => f.endsWith('.asar.new')).forEach(f => fs.promises.unlink(path.join(MAJ_DIR, f)).catch(() => {}))).catch(() => {});
   setTimeout(majAuto, 15000); setInterval(majAuto, 6 * 3600 * 1000);
 });
 app.on('window-all-closed', () => app.quit());

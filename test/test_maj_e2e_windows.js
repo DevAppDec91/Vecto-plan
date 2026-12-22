@@ -51,7 +51,8 @@ function fichierAsar(buf, chemin) {
     fs.writeFileSync(path.join(dm, 'app.asar'), buf);
   }
   const zipTest = path.join(base, `Vecto_Plans-${suivante}-mise-a-jour.zip`);
-  const ps = spawnSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(base, 'zip', 'Vecto_Plans')}' -DestinationPath '${zipTest}' -CompressionLevel Optimal; (Get-FileHash '${zipTest}' -Algorithm SHA256).Hash.ToLower() + '  ' + (Split-Path '${zipTest}' -Leaf) | Out-File -Encoding ascii '${zipTest}.sha256'`], { stdio: 'inherit' });
+  const ps = spawnSync('pwsh.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(base, 'zip', 'Vecto_Plans')}' -DestinationPath '${zipTest}' -CompressionLevel Optimal`], { stdio: 'inherit' });
+  if (fs.existsSync(zipTest)) fs.writeFileSync(zipTest + '.sha256', require('crypto').createHash('sha256').update(fs.readFileSync(zipTest)).digest('hex') + '  ' + path.basename(zipTest) + '\n');
   ok(ps.status === 0 && fs.existsSync(zipTest), 'zip de test créé comme le zip publié (Compress-Archive + .sha256)');
 
   const exe = path.join(app, 'Vecto_Plans.exe');
@@ -68,7 +69,7 @@ function fichierAsar(buf, chemin) {
   await new Promise(r => setTimeout(r, 8000));
   ok(versionAsar(asar) === suivante, 'la nouvelle version reste installée');
   const reste = fs.readdirSync(path.join(data, 'maj')).filter(f => f.endsWith('.asar.new'));
-  ok(!reste.some(f => f.includes(suivante)), 'fichier préparé supprimé après installation');
+  ok(!reste.length, 'aucun fichier de mise à jour laissé dans le dossier de données ' + reste.join(', '));
   spawnSync('taskkill.exe', ['/F', '/IM', 'Vecto_Plans.exe'], { stdio: 'ignore' });
 
   // 3) aide .chm dans app.asar
