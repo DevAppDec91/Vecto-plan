@@ -152,7 +152,7 @@ Des onglets en haut de la fenêtre donnent accès aux nouvelles vues : 🗺 **Pl
 
 ## Installation (version portable, sans installateur)
 
-Vecto Plans est compilé et publié comme SPRE Terrain : par GitHub Actions sur une machine Windows, dans le dépôt https://github.com/decmike91/suivi-tache (dossier `vecto-plans/`). Les versions se téléchargent dans les **Releases** dont le nom commence par « Vecto Plans » (tag `plans-vX.Y.Z`).
+Vecto Plans est compilé et publié comme SPRE Terrain : par GitHub Actions sur une machine Windows, dans le dépôt https://github.com/DevAppDec91/vecto-plan. Les versions se téléchargent dans les **Releases** dont le nom commence par « Vecto Plans » (tag `plans-vX.Y.Z`).
 
 Comme pour SPRE Terrain, l'application est livrée en **dossier zippé** et non en `.exe` autoextractible, et `Vecto_Plans.exe` est l'electron.exe officiel non modifié (son empreinte SHA-256 est indiquée dans la release) : c'est ce qui évite la mise en quarantaine par Norton.
 

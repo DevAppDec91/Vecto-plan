@@ -25,6 +25,11 @@ function fauxZip(nom, pkg, { complet = false } = {}) {
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
 (async () => {
+  {
+    let url = '';
+    await M.checkGithub(async u => { url = u; return { ok: true, status: 200, headers: { get: () => null }, json: async () => [] }; }, {}).catch(() => {});
+    ok(M.REPO === 'DevAppDec91/vecto-plan' && url.startsWith('https://api.github.com/repos/DevAppDec91/vecto-plan/releases'), 'recherche des mises à jour dans le dépôt DevAppDec91/vecto-plan');
+  }
   ok(M.cmpVer('1.10.0', '1.9.3') === 1 && M.cmpVer('1.4.0', '1.4.0') === 0 && M.cmpVer('1.3.9', '1.4.0') === -1, 'comparaison de versions');
   ok(M.asarPackage(fauxAsar({ name: 'vecto-plans', version: '2.0.0' })).version === '2.0.0', 'lecture du package.json dans app.asar');
   const out = path.join(tmp, 'maj');

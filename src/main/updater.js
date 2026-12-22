@@ -12,7 +12,7 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 
-const REPO = 'decmike91/suivi-tache';
+const REPO = 'DevAppDec91/vecto-plan';   // dépôt du projet (releases plans-vX.Y.Z)
 const APP_NAME = 'vecto-plans';
 const RE_ZIP = /^Vecto_Plans-(\d+\.\d+\.\d+)-mise-a-jour\.zip$/i;
 
