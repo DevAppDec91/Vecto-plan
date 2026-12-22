@@ -146,6 +146,11 @@ const ZModele = {
       const l = Doc.calqueDepuisCfg(k); l.nom = c.nom; l.visible = true;
       out.push(l);
     }
+    // calques à mettre dans tous les plans (Frottis, Piaff, Balise CCAG, Barboteur…), s'ils ne sont pas déjà dans le modèle
+    for (const k of Doc.cfg.calques.filter(c => c.defaut && c.partout)) {
+      if (out.some(c => c.cfg === k.id || this.norm(c.nom) === this.norm(k.nom))) continue;
+      out.push(Doc.calqueDepuisCfg(k));
+    }
     d.calques = out;
     const loc = out.find(c => c.cfg === M.locaux) || out[0];
     d.actif = loc.id;

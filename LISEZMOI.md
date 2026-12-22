@@ -1,6 +1,10 @@
-# Vecto Plans 2.5.1
+# Vecto Plans 2.5.2
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.5.2 : nouveaux calques par défaut
+
+Les calques **Frottis**, **Piaff**, **Balise CCAG** et **Barboteur** sont ajoutés aux calques par défaut : ils sont présents dans chaque nouveau plan, avec ou sans le modèle (sans doublon quand le modèle a déjà un calque du même nom). Ils sont ajoutés automatiquement à la configuration existante à la mise à jour, et réglables dans ⚙ Configuration → Calques (case « par défaut »). Les équipements BPIAFF, Balise CCAG et Barboteur s'y rangent automatiquement (sauf calque choisi dans le catalogue).
 
 ## 2.5.1 : calque de chaque équipement
 

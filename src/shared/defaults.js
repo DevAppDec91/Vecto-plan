@@ -43,6 +43,11 @@
     { id: 'c_ouvertures', nom: 'Ouvertures', couleur: '#0ea5e9', role: 'ouvertures', motif: 'OUV-{n:3}', nommage: true, epaisseur: 1.2, remplissage: 'none', defaut: false },
     { id: 'c_equipements', nom: 'Équipements RP', couleur: '#dc2626', role: 'equipements', motif: '', nommage: false, epaisseur: 0.8, remplissage: 'none', defaut: true },
     { id: 'c_legende', nom: 'Légende', couleur: '#111827', role: 'legende', motif: '', nommage: false, epaisseur: 0.5, remplissage: 'none', defaut: false },
+    // calques présents dans tous les nouveaux plans, avec ou sans modèle (partout)
+    { id: 'c_frottis', nom: 'Frottis', couleur: '#65a30d', role: '', motif: 'F1-{n}', nommage: true, epaisseur: 0.8, remplissage: 'none', defaut: true, partout: true },
+    { id: 'c_piaff', nom: 'Piaff', couleur: '#7f1d1d', role: '', motif: '', nommage: false, epaisseur: 0.8, remplissage: 'none', defaut: true, partout: true },
+    { id: 'c_balise_ccag', nom: 'Balise CCAG', couleur: '#b91c1c', role: '', motif: '', nommage: false, epaisseur: 0.8, remplissage: 'none', defaut: true, partout: true },
+    { id: 'c_barboteur', nom: 'Barboteur', couleur: '#ca8a04', role: '', motif: '', nommage: false, epaisseur: 0.8, remplissage: 'none', defaut: true, partout: true },
     { id: 'c_annotations', nom: 'Annotations', couleur: '#0f766e', role: '', motif: 'A-{n:3}', nommage: true, epaisseur: 0.8, remplissage: 'none', defaut: true }
   ];
 
@@ -106,7 +111,7 @@
     return p + '-{n:3}';
   }
   /* mise à niveau d'une configuration enregistrée par une version précédente */
-  const VERSION_CONFIG = 3;
+  const VERSION_CONFIG = 4;
   function migrer(c) {
     const v = +c.versionConfig || 1;
     if (v < 2) {
@@ -127,6 +132,17 @@
         const d = JSON.parse(JSON.stringify(CALQUES.find(x => x.id === id)));
         const i = c.calques.findIndex(k => k.id === 'c_annotations');
         if (i >= 0) c.calques.splice(i, 0, d); else c.calques.push(d);
+      }
+    }
+    if (v < 4 && Array.isArray(c.calques)) {
+      // V2.5.2 : calques Frottis, Piaff, Balise CCAG, Barboteur dans tous les nouveaux plans
+      const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      for (const d of CALQUES.filter(k => k.partout)) {
+        const ex = c.calques.find(k => k.id === d.id || norm(k.nom) === norm(d.nom));
+        if (ex) { ex.defaut = true; ex.partout = true; continue; }
+        const i = c.calques.findIndex(k => k.id === 'c_annotations');
+        const n = JSON.parse(JSON.stringify(d));
+        if (i >= 0) c.calques.splice(i, 0, n); else c.calques.push(n);
       }
     }
     if (!Array.isArray(c.palette)) c.palette = PALETTE.slice();

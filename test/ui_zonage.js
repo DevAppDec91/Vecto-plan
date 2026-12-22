@@ -252,6 +252,12 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   const st = await E(() => ({ cal: Doc.d.calques.map(c => c.nom + ':' + Doc.d.objets.filter(o => o.calque === c.id).length), actif: Doc.calqueActif().nom }));
   ok(st.cal.includes('Legende VLT:20') && /^Locaux:\d+$/.test(st.cal.find(c => c.startsWith('Locaux:'))) && +st.cal.find(c => c.startsWith('Locaux:')).split(':')[1] > 5 && st.actif === 'Locaux', 'modèle appliqué : plan dans « Locaux », légende VLT (10 pictogrammes + 10 libellés) ' + st.cal.join(' '));
   await shot('z15_modele_redresse');
+  {
+    const noms = await E(() => Doc.d.calques.map(c => c.nom));
+    ok(['Frottis', 'Piaff', 'Balise CCAG', 'Barboteur'].every(n => noms.filter(x => x === n).length === 1), 'calques par défaut dans le plan du modèle : Frottis, Piaff, Balise CCAG, Barboteur (sans doublon)');
+    const vierge = await E(() => Doc.vierge({ largeur: 800, hauteur: 600, nom: 'x' }).calques.map(c => c.nom));
+    ok(['Frottis', 'Piaff', 'Balise CCAG', 'Barboteur'].every(n => vierge.includes(n)), 'calques par défaut dans un nouveau plan sans modèle');
+  }
   bil = await importer('plan_portrait.pdf');
   const pt = await E(() => ({ w: Doc.d.largeur, h: Doc.d.hauteur, tx: Doc.d.objets.filter(o => o.type === 'text' && /Local/.test(o.texte)).map(o => Math.round(o.rot || 0)) }));
   ok(/redressé/.test(bil) && pt.w > pt.h && pt.tx.length === 3 && pt.tx.every(a => a % 360 === 0), 'plan tourné d\'un quart de tour (page portrait) : remis à l\'horizontale, textes lisibles ' + JSON.stringify(pt));

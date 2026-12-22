@@ -160,7 +160,7 @@ const ZPlan = {
     const choisi = (Doc.cfg.equipCalques || {})[t.code];   // calque défini dans le catalogue
     if (choisi && Doc.cfg.calques.some(c => c.id === choisi)) return Doc.calqueParCfg(choisi) || Doc.ajouterCalqueCfg(choisi);
     const n = ZModele.norm(t.label), ini = ZModele.initiales(t.label);
-    const ok = c => { const k = ZModele.norm(c.nom); return k && k !== 'locaux' && !k.includes('legende') && (k === n || k === ini || (k.length > 3 && n.startsWith(k))); };
+    const ok = c => { const k = ZModele.norm(c.nom); return k && k !== 'locaux' && !k.includes('legende') && (k === n || k === ini || (k.length > 3 && n.startsWith(k)) || (k.length > 4 && n.includes(k))); };
     const dansPlan = Doc.d.calques.find(ok); if (dansPlan) return dansPlan;
     const cfg = Doc.cfg.calques.find(c => c.modele && ok(c)) || ((Doc.cfg.modele && Doc.cfg.modele.calques) || []).map(c => Doc.cfg.calques.find(k => k.id === c.cfg)).find(c => c && ok(c));
     return cfg ? Doc.ajouterCalqueCfg(cfg.id) : null;
