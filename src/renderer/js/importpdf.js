@@ -47,6 +47,8 @@ const ImportPdf = {
           <div class="champ"><span>Échelle du plan</span><span>1 : <input id="i-ech" type="number" min="1" step="1" value="${o.echelle}"></span></div>
           <div class="champ"><span></span><label><input id="i-cal" type="checkbox" ${o.calquesAuto ? 'checked' : ''}> Ranger dans les calques prédéfinis (murs, cloisons, portes, textes, hachures)</label></div>
           <div class="champ"><span></span><label><input id="i-txt" type="checkbox" ${o.textes ? 'checked' : ''}> Importer les textes du plan</label></div>
+          ${ZModele.actif() ? `<div class="champ"><span></span><label><input id="i-mod" type="checkbox" ${o.appliquerModele !== false ? 'checked' : ''}> Appliquer le modèle « ${esc(Doc.cfg.modele.nom)} » (plan dans « Locaux », calques et légende VLT)</label></div>` : ''}
+          <div class="champ"><span></span><label><input id="i-redr" type="checkbox" ${o.redresser !== false ? 'checked' : ''}> Redresser automatiquement le plan (à l'horizontale)</label></div>
           <div class="champ"><span></span><label><input id="i-fond" type="checkbox" ${o.fondPdf ? 'checked' : ''}> Garder l'image du PDF en fond (calque verrouillé)</label></div>
           <div class="encart"><h4>🚪 Fermeture automatique des formes (portes)</h4>
             <label><input id="i-ferm" type="checkbox" ${o.fermeture ? 'checked' : ''}> Fermer les ouvertures jusqu'à</label> <input id="i-porte" type="number" min="0.2" step="0.1" value="${o.largeurPorte}"> m réels
@@ -67,7 +69,7 @@ const ImportPdf = {
     const coches = (m) => (pages > 1 ? $$('#i-pages input[type=checkbox]:checked', m).map(c => +c.dataset.p) : [1]);
     const lireOpts = (m) => ({
       pages: coches(m), page: coches(m)[0] || 1, multiPages: pages > 1 ? $('#i-disp', m).value : 'horiz', fichiersSvg: pages > 1 && $('#i-fsvg', m).checked, fichiersDxf: pages > 1 && $('#i-fdxf', m).checked, mode: $('#i-mode', m).value, echelle: Math.max(1, +$('#i-ech', m).value || 100),
-      calquesAuto: $('#i-cal', m).checked, textes: $('#i-txt', m).checked, fondPdf: $('#i-fond', m).checked,
+      redresser: $('#i-redr', m).checked, appliquerModele: $('#i-mod', m) ? $('#i-mod', m).checked : false, calquesAuto: $('#i-cal', m).checked, textes: $('#i-txt', m).checked, fondPdf: $('#i-fond', m).checked,
       fermeture: $('#i-ferm', m).checked, largeurPorte: Math.max(0.1, +$('#i-porte', m).value || 1.4), alignement: $('#i-align', m).checked,
       allegement: $('#i-all', m).checked, precision: +$('#i-prec', m).value, toleranceSimplif: Math.max(0, +$('#i-simp', m).value || 0), regrouper: !$('#i-sep', m).checked, nommerImport: $('#i-nom', m).checked,
       seuilImage: +$('#i-seuil', m).value, resolutionImage: +$('#i-res', m).value, microSegment: o.microSegment
@@ -164,12 +166,39 @@ const ImportPdf = {
     const res = this.resultat; this.resultat = null;
     liberer();
     // mémorise les options pour le prochain import
-    Object.assign(Doc.cfg.import, { multiPages: opts.multiPages, mode: opts.mode, echelle: opts.echelle, calquesAuto: opts.calquesAuto, textes: opts.textes, fondPdf: opts.fondPdf, fermeture: opts.fermeture, largeurPorte: opts.largeurPorte,
+    Object.assign(Doc.cfg.import, { multiPages: opts.multiPages, redresser: opts.redresser, appliquerModele: opts.appliquerModele !== false, mode: opts.mode, echelle: opts.echelle, calquesAuto: opts.calquesAuto, textes: opts.textes, fondPdf: opts.fondPdf, fermeture: opts.fermeture, largeurPorte: opts.largeurPorte,
       alignement: opts.alignement, allegement: opts.allegement, precision: opts.precision, toleranceSimplif: opts.toleranceSimplif, regrouper: opts.regrouper, nommerImport: opts.nommerImport, seuilImage: opts.seuilImage, resolutionImage: opts.resolutionImage });
     api.setConfig(Doc.cfg).then(c => { Doc.cfg = c; }).catch(() => {});
     await this.integrer(res, f, opts);
   },
 
+  /* page tournée d'un angle (degrés, sens horaire) : nouveau canevas recadré, fond blanc */
+  pivoter(cv, deg) {
+    if (!deg) return cv;
+    const r = Redressement.matrice(cv.width, cv.height, deg);
+    const out = document.createElement('canvas'); out.width = Math.max(1, Math.round(r.largeur)); out.height = Math.max(1, Math.round(r.hauteur));
+    const ctx = out.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.setTransform(r.m[0], r.m[1], r.m[2], r.m[3], r.m[4], r.m[5]);
+    ctx.drawImage(cv, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return out;
+  },
+  /* redressement des données extraites (traits, textes) par la matrice de rotation de la page */
+  redresserExtraction(ext, deg) {
+    const r = Redressement.matrice(ext.largeur, ext.hauteur, deg);
+    for (const it of ext.items) Geom.transformPath({ sub: it.sub }, r.m);
+    for (const t of ext.texts) { const p = Geom.ap(r.m, t.x, t.y); t.x = p[0]; t.y = p[1]; t.angle = Redressement.norm((t.angle || 0) + deg); }
+    ext.largeur = r.largeur; ext.hauteur = r.hauteur;
+  },
+  async rendrePage(page, sc) {
+    const vp = page.getViewport({ scale: sc });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise;
+    return cv;
+  },
   async vectoriser(pdf, f, opts, prog) {
     prog(5, 'Lecture de la page ' + opts.page + '…');
     const page = await pdf.getPage(opts.page);
@@ -177,14 +206,22 @@ const ImportPdf = {
     prog(30, `${ext.nbSeg.toLocaleString('fr-FR')} segments lus, ${ext.texts.length} textes`);
     let mode = opts.mode;
     if (mode === 'auto') mode = PdfExtract.estScan(ext) ? 'image' : 'vecteur';
-    const res = { largeur: ext.largeur, hauteur: ext.hauteur, mode, ext, fond: null, trace: null };
+    const res = { largeur: ext.largeur, hauteur: ext.hauteur, mode, ext, fond: null, trace: null, redressement: null };
+    // orientation des textes (pour le quart de tour), même si les textes ne sont pas importés
+    let textesOrientation = ext.texts;
+    if (opts.redresser !== false && !opts.textes) { try { textesOrientation = (await PdfExtract.extractPage(this.pdfjs, page, { textes: true })).texts; } catch (e) { textesOrientation = []; } }
+    let rot = { total: 0, quart: 0, fine: 0 };
     if (mode === 'image') {
       prog(35, 'Rendu de l\'image du plan…');
-      const vp = page.getViewport({ scale: opts.resolutionImage });
-      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-      const ctx = cv.getContext('2d', { willReadFrequently: true });
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-      await page.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise;
+      let cv = await this.rendrePage(page, opts.resolutionImage);
+      let ctx = cv.getContext('2d', { willReadFrequently: true });
+      if (opts.redresser !== false) {
+        prog(40, 'Recherche de l\'inclinaison du plan…');
+        const d0 = ctx.getImageData(0, 0, cv.width, cv.height).data, g = new Uint8Array(cv.width * cv.height);
+        for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (0.2126 * d0[i] + 0.7152 * d0[i + 1] + 0.0722 * d0[i + 2]) | 0;
+        rot = Redressement.rotation({ textes: textesOrientation, largeur: ext.largeur, hauteur: ext.hauteur, fine: Redressement.angleImage(g, cv.width, cv.height, { seuil: opts.seuilImage }) });
+        if (rot.total) { cv = this.pivoter(cv, rot.total); ctx = cv.getContext('2d', { willReadFrequently: true }); this.redresserExtraction(ext, rot.total); }
+      }
       const imgd = ctx.getImageData(0, 0, cv.width, cv.height), px = imgd.data, s = opts.seuilImage;
       for (let i = 0; i < px.length; i += 4) { const l = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; const v = l < s ? 0 : 255; px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255; }
       prog(50, `Tracé de l'image (${cv.width} × ${cv.height} px)… cela peut prendre une minute`);
@@ -192,14 +229,16 @@ const ImportPdf = {
         pal: [{ r: 0, g: 0, b: 0, a: 255 }, { r: 255, g: 255, b: 255, a: 255 }], blurradius: 0, blurdelta: 20, strokewidth: 0, linefilter: true, scale: 1 / opts.resolutionImage, roundcoords: 2, viewbox: false, desc: false, layering: 0 };
       res.trace = await this.tracer(imgd, tOpts);
       prog(85, res.trace.length.toLocaleString('fr-FR') + ' contours tracés');
+    } else if (opts.redresser !== false) {
+      rot = Redressement.rotation({ textes: textesOrientation, largeur: ext.largeur, hauteur: ext.hauteur, fine: -Redressement.angleTraits([].concat(...ext.items.map(it => it.sub))) });
+      if (rot.total) this.redresserExtraction(ext, rot.total);
     }
+    res.largeur = ext.largeur; res.hauteur = ext.hauteur;
+    if (rot.total) res.redressement = rot;
     if (opts.fondPdf) {
       prog(88, 'Image de fond…');
-      const sc = Math.min(2.5, 2400 / Math.max(ext.largeur, ext.hauteur));
-      const vp = page.getViewport({ scale: sc });
-      const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-      const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
-      await page.render({ canvasContext: ctx, viewport: vp, canvas: cv }).promise;
+      const vp0 = page.getViewport({ scale: 1 });
+      const cv = this.pivoter(await this.rendrePage(page, Math.min(2.5, 2400 / Math.max(vp0.width, vp0.height))), rot.total);
       res.fond = cv.toDataURL('image/jpeg', 0.7);
     }
     prog(95, 'Rangement dans les calques, fermeture des portes, allègement…');
@@ -242,11 +281,17 @@ const ImportPdf = {
       nouveau = c === 'nouveau';
       if (nouveau && Doc.modifie && !await App.confirmerPerte()) return;
     }
+    const modele = opts.appliquerModele !== false && ZModele.actif();
     if (nouveau) {
       const d = Doc.vierge({ largeur: res.largeur, hauteur: res.hauteur, nom: f.nom.replace(/\.pdf$/i, ''), echelle: opts.echelle });
       d.source = f.nom;
+      if (modele) ZModele.calquesPlan(d, opts.fondPdf);
       Doc.charger(d, null);
       Doc.modifie = true;
+    }
+    if (modele) {
+      const loc = Doc.calqueParCfg(Doc.cfg.modele.locaux);
+      if (loc) opts = Object.assign({}, opts, { calqueUnique: loc.id });
     }
     const lots = res.lots || [{ n: opts.page, res, dx: 0, dy: 0 }];
     const multi = lots.length > 1;
@@ -262,13 +307,14 @@ const ImportPdf = {
           Doc.ajouter({ type: 'rect', calque: c.id, x: lot.dx, y: lot.dy, w: lot.res.largeur, h: lot.res.hauteur, style: { fill: 'none', stroke: '#94a3b8', sw: 0.5, dash: '6 4' }, origine: 'pdf' }, { nommer: false });
         }
       }
+      if (modele && nouveau) ZModele.ajouterLegende();
       // le calque actif devient « Locaux » s'il existe (pour dessiner les pièces)
-      const loc = Doc.calqueParCfg('c_locaux'); if (loc) Doc.d.actif = loc.id;
+      const loc = Doc.calqueParCfg((modele && Doc.cfg.modele.locaux) || 'c_locaux'); if (loc) Doc.d.actif = loc.id;
     });
     if (multi && Doc.d) Doc.d.pagesPdf = lots.map(l => l.n);
     View.ajuster();
     Outils.vider();
-    this.bilan(this.cumuler(tous), f, multi ? lots.map(l => l.n) : null);
+    this.bilan(this.cumuler(tous), f, multi ? lots.map(l => l.n) : null, lots.filter(l => l.res.redressement).map(l => ({ n: l.n, r: l.res.redressement })));
   },
   cumuler(L) {
     if (L.length === 1) return L[0];
@@ -281,8 +327,9 @@ const ImportPdf = {
     let stats;
     {
       const roles = {};
-      for (const r of ['murs', 'cloisons', 'portes', 'textes', 'hachures', 'fermetures']) { const c = opts.calquesAuto ? Doc.calquePourRole(r) : null; if (c) roles[r] = c.id; }
-      if (!opts.calquesAuto || !roles.murs) {
+      if (opts.calqueUnique) for (const r of ['murs', 'cloisons', 'portes', 'textes', 'hachures', 'fermetures', 'defaut']) roles[r] = opts.calqueUnique;   // modèle : tout dans « Locaux »
+      else for (const r of ['murs', 'cloisons', 'portes', 'textes', 'hachures', 'fermetures']) { const c = opts.calquesAuto ? Doc.calquePourRole(r) : null; if (c) roles[r] = c.id; }
+      if (!opts.calqueUnique && (!opts.calquesAuto || !roles.murs)) {
         const c = Doc.calquePourRole('murs') || Doc.calqueActif();
         roles.defaut = c.id; if (!roles.murs) roles.murs = c.id;
       }
@@ -299,10 +346,10 @@ const ImportPdf = {
       // couleurs des calques pour les tracés rangés automatiquement
       for (const o of objets) {
         const c = Doc.calque(o.calque);
-        if (opts.calquesAuto && c && o.type === 'path' && (o.role === 'murs' || o.role === 'cloisons' || o.role === 'portes') && o.style.stroke !== 'none') o.style.stroke = c.couleur || o.style.stroke;
-        if (c && o.role === 'fermetures') { o.style.stroke = c.couleur || '#dc2626'; o.style.sw = c.epaisseur || 0.8; }
+        if (opts.calquesAuto && !opts.calqueUnique && c && o.type === 'path' && (o.role === 'murs' || o.role === 'cloisons' || o.role === 'portes') && o.style.stroke !== 'none') o.style.stroke = c.couleur || o.style.stroke;
+        if (c && o.role === 'fermetures') { o.style.stroke = opts.calqueUnique ? '#dc2626' : (c.couleur || '#dc2626'); o.style.sw = c.epaisseur || 0.8; }
         this.deplacer(o, dx, dy);
-        Doc.ajouter(o, { nommer: opts.nommerImport && o.type === 'path' && Doc.cfg.nommageAuto });
+        Doc.ajouter(o, { nommer: !opts.calqueUnique && opts.nommerImport && o.type === 'path' && Doc.cfg.nommageAuto });
       }
       if (res.fond) {
         const c = Doc.calquePourRole('fond') || Doc.calqueActif();
@@ -312,7 +359,7 @@ const ImportPdf = {
     }
     return stats;
   },
-  bilan(s, f, pagesImportees) {
+  bilan(s, f, pagesImportees, redr = []) {
     const pc = s.poidsAvant ? Math.round((1 - s.poidsApres / s.poidsAvant) * 100) : null;
     const html = s.mode === 'image' ? `
       <p>Plan scanné « ${esc(f.nom)} » : l'image a été tracée en contours vectoriels.</p>
@@ -324,6 +371,7 @@ const ImportPdf = {
         <div><b>${s.segmentsAvant.toLocaleString('fr-FR')} → ${s.segmentsApres.toLocaleString('fr-FR')}</b>segments</div><div><b>${UI.ko(s.poidsAvant)} → ${UI.ko(s.poidsApres)}</b>taille SVG${pc !== null && pc > 0 ? ' (−' + pc + ' %)' : ''}</div>
         <div><b>${s.doublons.toLocaleString('fr-FR')}</b>doublons supprimés</div><div><b>${s.portes}</b>battants de porte</div><div><b>${s.fermetures}</b>ouvertures fermées</div><div><b>${s.textes}</b>textes</div></div>
       <p class="note">Les traits de fermeture sont dans le calque « Fermetures » (en rouge) : supprimez ceux qui ne conviennent pas, ou ajoutez-en avec 🚪 Fermer les formes.</p>`;
-    UI.modale({ titre: '✅ Vectorisation terminée', html: (pagesImportees ? `<div class="encart">📚 ${pagesImportees.length} pages assemblées dans ce plan : ${pagesImportees.map(n => 'page ' + n).join(', ')} (repérées par un cadre et leur numéro).</div>` : '') + html, petite: false });
+    const txtRedr = redr.length ? `<div class="encart">📐 Plan redressé à l'horizontale : ${redr.map(x => `${pagesImportees ? 'page ' + x.n + ' : ' : ''}rotation de ${UI.nombre(x.r.total, 2)}°${x.r.quart ? ` (quart de tour ${x.r.quart}°${x.r.fine ? `, inclinaison ${UI.nombre(x.r.fine, 2)}°` : ''})` : ''}`).join(' · ')}.</div>` : '';
+    UI.modale({ titre: '✅ Vectorisation terminée', html: txtRedr + (pagesImportees ? `<div class="encart">📚 ${pagesImportees.length} pages assemblées dans ce plan : ${pagesImportees.map(n => 'page ' + n).join(', ')} (repérées par un cadre et leur numéro).</div>` : '') + html, petite: false });
   }
 };

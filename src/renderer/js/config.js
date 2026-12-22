@@ -21,12 +21,13 @@ const Config = {
     return true;
   },
   rendre() {
-    const tabs = [['calques', '🗂 Calques et nommage'], ['minis', '⚑ Miniatures'], ['palette', '🎨 Palette'], ['import', '📄 Import PDF'], ['general', '🔧 Général'], ['maj', '⬆ Mise à jour']];
+    const tabs = [['calques', '🗂 Calques et nommage'], ['minis', '⚑ Miniatures'], ['modele', '🧩 Modèle de plan'], ['palette', '🎨 Palette'], ['import', '📄 Import PDF'], ['general', '🔧 Général'], ['maj', '⬆ Mise à jour']];
     $('#cf-ong', this.m).innerHTML = tabs.map(([k, t]) => `<button data-k="${k}" class="${k === this.ong ? 'actif' : ''}">${t}</button>`).join('');
     $$('#cf-ong button', this.m).forEach(b => b.addEventListener('click', () => { this.ong = b.dataset.k; this.rendre(); }));
     this['o_' + this.ong]($('#cf-corps', this.m));
   },
 
+  o_modele(box) { ZModele.onglet(box, this.tmp, () => this.rendre()); },
   o_calques(box) {
     const c = this.tmp;
     const roles = Defaults.ROLES;

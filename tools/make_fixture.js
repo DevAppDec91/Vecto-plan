@@ -62,3 +62,25 @@ const { PDFDocument, rgb, StandardFonts, pushGraphicsState, popGraphicsState, mo
   fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'plan_multipage.pdf'), await doc.save());
   console.log('écrit plan_multipage.pdf');
 })();
+
+/* plans à redresser : page paysage avec un plan incliné de 3°, page portrait avec un plan tourné d'un quart de tour */
+(async () => {
+  const { concatTransformationMatrix, degrees } = require('pdf-lib');
+  const plan = (page, font, ang, cx, cy, textRot) => {
+    const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy), setLineWidth(1.5), setStrokingRgbColor(0, 0, 0),
+      moveTo(cx - 250, cy - 150), lineTo(cx + 250, cy - 150), lineTo(cx + 250, cy + 150), lineTo(cx - 250, cy + 150), closePath(),
+      moveTo(cx, cy - 150), lineTo(cx, cy + 150), moveTo(cx - 250, cy), lineTo(cx, cy), stroke(), popGraphicsState());
+    for (const [t, dx, dy] of [['Local A', -170, 60], ['Local B', -170, -80], ['Local C', 90, 0]]) {
+      const x = cx + dx * Math.cos(a) - dy * Math.sin(a), y = cy + dx * Math.sin(a) + dy * Math.cos(a);
+      page.drawText(t, { x, y, size: 14, font, rotate: degrees(textRot), color: rgb(0, 0, 0) });
+    }
+  };
+  let doc = await PDFDocument.create(); let font = await doc.embedFont(StandardFonts.Helvetica);
+  plan(doc.addPage([842, 595]), font, 3, 421, 297, 3);
+  fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'plan_incline.pdf'), await doc.save());
+  doc = await PDFDocument.create(); font = await doc.embedFont(StandardFonts.Helvetica);
+  plan(doc.addPage([595, 842]), font, 90, 297, 421, 90);
+  fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'plan_portrait.pdf'), await doc.save());
+  console.log('écrit plan_incline.pdf, plan_portrait.pdf');
+})();

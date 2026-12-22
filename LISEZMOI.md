@@ -1,6 +1,15 @@
-# Vecto Plans 2.1.1
+# Vecto Plans 2.2.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.2.0 : modèle de plan, redressement automatique, zones hachurées
+
+- **Modèle de plan** (Configuration → 🧩 Modèle de plan) : le modèle fourni (`Modele.svg`) est installé d'office. Chaque plan vectorisé reprend ses 14 calques (Locaux, Tapis piegeant, RPL, APA, Balise aerosol, Balise Gamma, CMP, CCE, Legende VLT, Zonage RP, Point de collecte, DeD - radiamètre, Frottis, Mousseline) ; **le plan est placé dans le calque « Locaux »** et la légende VLT est recopiée dans le calque « Legende VLT ». Un autre modèle SVG Inkscape peut être importé, le modèle d'origine rétabli, ou le modèle désactivé (case dans la fenêtre d'import).
+- **Pictogrammes de la légende VLT** : les 10 pictogrammes (contrôleur main-pied, contrôleur corps entier, point chaud, APA, balises gamma et aérosol, mousseline, dosimètre d'ambiance, tapis piégeant, VLT gamma) deviennent des miniatures (onglet Miniatures) à placer sur n'importe quel plan ; ceux qui ont un calque du même nom (APA, Balise Gamma, CMP, CCE…) s'y rangent tout seuls.
+- **Redressement automatique** à la vectorisation (case cochée par défaut) : un plan tourné d'un quart de tour (page portrait, textes verticaux ou à l'envers) est remis à l'horizontale, et une légère inclinaison (scan de travers, plan dessiné de biais) est corrigée — murs droits, textes lisibles. Le bilan d'import indique la rotation appliquée.
+- **Zone hachurée** (outil ▨ Hachure, touche Z) : cliquez dans une zone fermée du plan (ou sur une forme) pour la hachurer de **bandes de 2 couleurs au choix, de même largeur et de même inclinaison** (largeur en mm et angle réglables dans la barre de l'outil ; « ▨ Sélection » applique le réglage aux formes sélectionnées). Les hachures sont conservées à l'export SVG Inkscape et PDF.
+
+La mise à jour se fait depuis l'application avec `Vecto_Plans-2.2.0-mise-a-jour.zip`.
 
 ## 2.1.1 : mise à jour par zip sans fenêtre « find »
 

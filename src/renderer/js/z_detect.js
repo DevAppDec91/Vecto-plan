@@ -4,11 +4,11 @@
 'use strict';
 const ZDetect = {
   /* rendu d'une partie du plan en niveaux de gris (calques filtrés), à `res` pixels par point */
-  async rendre(filtre, res, avecFond) {
+  async rendre(filtre, res, avecFond, filtreObjet = () => true) {
     const d = Doc.d;
     const calques = d.calques.filter(c => c.visible !== false && filtre(c));
     const ids = new Set(calques.map(c => c.id));
-    const sous = Object.assign({}, d, { calques: calques.map(c => Object.assign({}, c, { visible: true })), objets: d.objets.filter(o => ids.has(o.calque)).map(o => {
+    const sous = Object.assign({}, d, { calques: calques.map(c => Object.assign({}, c, { visible: true })), objets: d.objets.filter(o => ids.has(o.calque) && filtreObjet(o)).map(o => {
       // traits trop fins : au moins un pixel à cette résolution
       if ((o.type === 'path' || o.type === 'rect' || o.type === 'ellipse') && o.style) { const s = Object.assign({}, o.style); if (s.stroke && s.stroke !== 'none') s.sw = Math.max(s.sw || 0, 1 / res); else if (!s.fill || s.fill === 'none') { s.stroke = '#000'; s.sw = 1 / res; } delete s.hachure; return Object.assign({}, o, { style: s }); }
       return o;
@@ -124,7 +124,10 @@ const ZDetect = {
     // les fermetures automatiques de l'import sont ignorées quand les ouvertures sont détectées (elles sont refermées ici)
     const exclus = new Set(['pieces', 'textes', 'ouvertures', 'equipements', 'legende', 'hachures', 'fichier'].concat(v.ouvertures ? ['fermetures'] : []));
     const filtre = v.source === 'fond' ? (c => c.role === 'fond') : v.source === 'tout' ? (c => !['pieces', 'ouvertures', 'equipements', 'legende', 'fichier'].includes(c.role)) : (c => !exclus.has(c.role) && c.role !== 'fond');
-    const cv = await this.rendre(filtre, res, v.source !== 'vect');
+    // objets exclus d'après leur nature (plan vectorisé avec le modèle : tout est dans « Locaux ») ; légende et équipements jamais pris
+    const filtreObjet = o => !(o.piece || o.sym || o.ouverture || o.origine === 'modele' || o.origine === 'legende' || o.origine === 'hachure') &&
+      (v.source !== 'vect' || (o.type !== 'text' && o.type !== 'mini' && o.type !== 'image' && !exclus.has(o.role || '')));
+    const cv = await this.rendre(filtre, res, v.source !== 'vect', filtreObjet);
     const textes = this.textesDuPlan();
     prog(20, `Analyse de l'image (${cv.width} × ${cv.height} px)…`);
     const gray = this.gris(cv);
@@ -142,7 +145,7 @@ const ZDetect = {
       let cvT = cv;
       try {
         prog(65, 'Lecture OCR des numéros de local…');
-        cvT = v.source === 'vect' ? await this.rendre(c => c.role !== 'pieces' && c.role !== 'legende', res, true) : cv;
+        cvT = v.source === 'vect' ? await this.rendre(c => c.role !== 'pieces' && c.role !== 'legende', res, true, o => !(o.piece || o.sym || o.origine === 'modele' || o.origine === 'legende')) : cv;
         let k = 0;
         for (const pc of sans.slice(0, 200)) {
           pc.libelle = await this.lireEtiquette(cvT, pc.contour, res);

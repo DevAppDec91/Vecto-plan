@@ -55,7 +55,7 @@ const ZPlan = {
         barre.insertAdjacentHTML('beforeend', `<label title="Grille de repérage (1 m réel, 5 m renforcé)"><input type="checkbox" id="cz-grille" ${ZPlan.grilleOn ? 'checked' : ''}> # Grille</label>`);
         $('#cz-grille', barre).addEventListener('change', e => ZPlan.grille(e.target.checked));
       }
-      if (!['symbole', 'piece', 'mesure'].includes(this.outil)) return;
+      if (!['symbole', 'piece', 'mesure', 'hachure'].includes(this.outil)) return;
       const bar = $('#contexte'), h = ZPlan.contexteOutil();
       bar.insertAdjacentHTML('afterbegin', h);
       ZPlan.lierContexte(bar);
@@ -66,7 +66,8 @@ const ZPlan = {
       choisir(outil);
       const aides = { symbole: 'Clic : placer l\'équipement choisi (numéro suivant) · double-clic sur un équipement : détails et coefficients',
         piece: 'Clic dans une zone fermée par les murs : créer la pièce · clic sur une forme fermée : la déclarer pièce',
-        mesure: 'Clic sur le début puis sur la fin d\'une cote connue : l\'échelle du plan est recalculée' };
+        mesure: 'Clic sur le début puis sur la fin d\'une cote connue : l\'échelle du plan est recalculée',
+        hachure: 'Clic dans une zone fermée : zone hachurée à 2 couleurs (bandes de même largeur et inclinaison) · clic sur une forme remplie : la hachurer' };
       if (aides[outil]) $('#e-aide').textContent = aides[outil];
       if (outil === 'symbole') { Panneaux.onglet('equip'); ZPlan.panneauEquip(); }
       if (outil === 'piece') { Panneaux.onglet('pieces'); ZPlan.panneauPieces(); }
@@ -74,6 +75,7 @@ const ZPlan = {
     Outils.down_symbole = (e, p) => this.placerSymbole(p[0], p[1]);
     Outils.down_piece = (e, p) => this.creerPiece(e, p);
     Outils.down_mesure = (e, p) => this.clicMesure(p);
+    Outils.down_hachure = (e, p) => this.zoneHachuree(e, p);
     // double-clic sur un équipement : fiche de l'équipement
     const dbl = Outils.dbl.bind(Outils);
     Outils.dbl = function (e) {
@@ -85,7 +87,7 @@ const ZPlan = {
     const clavier = App.clavier.bind(App);
     App.clavier = function (e) {
       if (!UI.modaleOuverte && !UI.enFocus() && Doc.d && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const k = { q: 'symbole', k: 'piece', l: 'mesure' }[e.key.toLowerCase()];
+        const k = { q: 'symbole', k: 'piece', l: 'mesure', z: 'hachure' }[e.key.toLowerCase()];
         if (k) { Outils.choisir(k); return; }
       }
       clavier(e);
@@ -98,12 +100,29 @@ const ZPlan = {
         <label>Taille <input id="cz-st" type="number" min="2" step="0.5" value="${this.tailleSym()}"> mm</label><span class="sep"></span>`;
     }
     if (Outils.outil === 'piece') return '<span class="titre">Pièce</span><button data-z="detect" title="Détection automatique de toutes les pièces du plan">⚡ Détecter toutes les pièces</button><button data-z="conv" title="Déclarer pièces les formes fermées sélectionnées">⬠ Sélection → pièces</button><span class="sep"></span>';
+    if (Outils.outil === 'hachure') {
+      const h = this.reglageHachure();
+      return `<span class="titre">Zone hachurée</span><label>Couleur 1 <input id="cz-h1" type="color" value="${h.c1}"></label><label>Couleur 2 <input id="cz-h2" type="color" value="${h.c2}"></label>
+        <label>Largeur des bandes <input id="cz-hl" type="number" min="0.5" step="0.5" value="${UI.nombre(h.ecart / MM, 1).replace(',', '.')}" style="width:60px"> mm</label>
+        <label>Inclinaison <input id="cz-ha" type="number" min="-90" max="90" step="5" value="${h.angle}" style="width:60px"> °</label>
+        <svg width="54" height="22" style="border:1px solid var(--bord);border-radius:4px;vertical-align:middle"><defs>${SvgIO.hachureSvg('cz-hap', Object.assign({}, h, { ecart: 4 }))}</defs><rect width="54" height="22" fill="url(#cz-hap)"/></svg>
+        <button data-z="hsel" title="Appliquer ces hachures aux formes sélectionnées">▨ Sélection</button><span class="sep"></span>`;
+    }
     if (Outils.outil === 'mesure') return `<span class="titre">Calibrage</span><span class="note">Échelle actuelle 1 : ${Doc.d ? Doc.d.echelle : ''}${Doc.d && Doc.d.calibrage ? ` (cote de ${UI.nombre(Doc.d.calibrage.cm / 100, 2)} m)` : ''}</span><span class="sep"></span>`;
     return '';
   },
   lierContexte(bar) {
     const st = $('#cz-st', bar); if (st) st.addEventListener('change', () => { Doc.cfg.outils.tailleSymbole = Math.max(2, +st.value || 7); Outils.sauverReglages(); });
-    $$('[data-z]', bar).forEach(b => b.addEventListener('click', () => { if (b.dataset.z === 'detect') ZDetect.lancer(); else this.convertirEnPieces(); }));
+    $$('[data-z]', bar).forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.z === 'detect') ZDetect.lancer();
+      else if (b.dataset.z === 'hsel') {
+        const h = this.reglageHachure(), objs = Outils.objets().filter(o => ['path', 'rect', 'ellipse'].includes(o.type) && Doc.modifiable(o));
+        if (!objs.length) { UI.toast('Sélectionnez des formes à hachurer.', 'info'); return; }
+        Doc.tx('Hachures', () => objs.forEach(o => { Doc.touch(o); o.style = Object.assign({}, o.style, { hachure: h, fill: h.c2 }); }));
+      } else this.convertirEnPieces();
+    }));
+    const hv = { 'cz-h1': 'c1', 'cz-h2': 'c2', 'cz-hl': 'largeur', 'cz-ha': 'angle' };
+    for (const [id, k] of Object.entries(hv)) { const i = $('#' + id, bar); if (i) i.addEventListener('change', () => { this.sauverReglageHachure({ [k]: i.type === 'color' ? i.value : (+i.value || 0) }); Outils.contexte(); }); }
   },
 
   /* ---------------------------------------------------------------- équipements (symboles numérotés) */
@@ -274,23 +293,51 @@ const ZPlan = {
   async hachures(objs) {
     objs = objs.filter(o => ['path', 'rect', 'ellipse'].includes(o.type) && Doc.modifiable(o));
     if (!objs.length) { UI.toast('Sélectionnez une ou plusieurs formes.', 'info'); return; }
-    const h0 = (objs[0].style && objs[0].style.hachure) || { type: 'diag', c1: '#111827', c2: '#ffffff', ecart: 6, epaisseur: 0.6 };
+    const h0 = (objs[0].style && objs[0].style.hachure) || this.reglageHachure();
     let v = null;
     const r = await UI.modale({ titre: '▨ Hachures', petite: true, html: `
       <div class="champ"><span>Motif</span><select id="h-t"><option value="">(aucun : remplissage uni)</option>${Object.entries(SvgIO.HACHURES).map(([k, n]) => `<option value="${k}" ${h0.type === k && objs[0].style.hachure ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-      <div class="champ"><span>Couleur des traits</span><input id="h-c1" type="color" value="${esc(h0.c1 || '#111827')}"></div>
-      <div class="champ"><span>Couleur du fond</span><span><label><input id="h-f" type="checkbox" ${h0.c2 && h0.c2 !== 'none' ? 'checked' : ''}> <input id="h-c2" type="color" value="${esc(h0.c2 && h0.c2 !== 'none' ? h0.c2 : '#ffffff')}"></label></span></div>
-      <div class="champ"><span>Écartement</span><span><input id="h-e" type="number" min="1" step="0.5" value="${h0.ecart || 6}"> pt</span></div>
-      <div class="champ"><span>Épaisseur</span><span><input id="h-w" type="number" min="0.1" step="0.1" value="${h0.epaisseur || 0.6}"> pt</span></div>
+      <div class="champ"><span>Couleur 1 (traits / bande)</span><input id="h-c1" type="color" value="${esc(h0.c1 || '#111827')}"></div>
+      <div class="champ"><span>Couleur 2 (fond / bande)</span><span><label><input id="h-f" type="checkbox" ${h0.c2 && h0.c2 !== 'none' ? 'checked' : ''}> <input id="h-c2" type="color" value="${esc(h0.c2 && h0.c2 !== 'none' ? h0.c2 : '#ffffff')}"></label></span></div>
+      <div class="champ"><span>Largeur des bandes / écart</span><span><input id="h-e" type="number" min="0.5" step="0.5" value="${UI.nombre((h0.ecart || 6) / MM, 1).replace(',', '.')}"> mm</span></div>
+      <div class="champ"><span>Inclinaison</span><span><input id="h-a" type="number" min="-90" max="90" step="5" value="${h0.angle ?? 45}"> °</span></div>
+      <div class="champ" id="h-wl"><span>Épaisseur des traits</span><span><input id="h-w" type="number" min="0.1" step="0.1" value="${h0.epaisseur || 0.6}"> pt</span></div>
       <svg id="h-ap" width="100%" height="60" style="border:1px solid var(--bord);border-radius:6px"><defs></defs><rect width="100%" height="60" fill="#fff"/><rect id="h-r" x="8" y="8" width="96%" height="44" stroke="#111" fill="none"/></svg>`,
     boutons: [{ id: 'non', texte: 'Annuler' }, { id: 'ok', texte: 'Appliquer', primaire: true, avant: m => { v = lire(m); } }],
     onOpen: m => {
       const ap = () => { const h = lire(m); const svg = $('#h-ap', m); $('defs', svg).innerHTML = h ? SvgIO.hachureSvg('hap', h) : ''; $('#h-r', m).setAttribute('fill', h ? 'url(#hap)' : '#bfbfbf'); };
-      $$('input,select', m).forEach(i => i.addEventListener('input', ap)); ap();
+      const vis = () => { const b = $('#h-t', m).value === 'bandes'; $('#h-wl', m).style.display = b ? 'none' : ''; if (b) $('#h-f', m).checked = true; };
+      $$('input,select', m).forEach(i => i.addEventListener('input', () => { vis(); ap(); })); vis(); ap();
     } });
-    function lire(m) { const t = $('#h-t', m).value; return t ? { type: t, c1: $('#h-c1', m).value, c2: $('#h-f', m).checked ? $('#h-c2', m).value : 'none', ecart: +$('#h-e', m).value || 6, epaisseur: +$('#h-w', m).value || 0.6 } : null; }
+    function lire(m) {
+      const t = $('#h-t', m).value;
+      return t ? { type: t, c1: $('#h-c1', m).value, c2: $('#h-f', m).checked || t === 'bandes' ? $('#h-c2', m).value : 'none', ecart: Math.max(0.5, +$('#h-e', m).value || 2) * MM, angle: +$('#h-a', m).value || 0, epaisseur: +$('#h-w', m).value || 0.6 } : null;
+    }
     if (r !== 'ok') return;
     Doc.tx('Hachures', () => objs.forEach(o => { Doc.touch(o); o.style = Object.assign({}, o.style); if (v) { o.style.hachure = v; o.style.fill = v.c2 !== 'none' ? v.c2 : (o.style.fill === 'none' ? '#ffffff' : o.style.fill); } else delete o.style.hachure; }));
+  },
+
+  /* ---------------------------------------------------------------- zone hachurée (outil, touche Z) */
+  reglageHachure() {
+    const r = (Doc.cfg.outils && Doc.cfg.outils.hachure) || {};
+    return { type: 'bandes', c1: r.c1 || '#ffd400', c2: r.c2 || '#111827', ecart: (r.largeur || 3) * MM, angle: r.angle ?? 45, epaisseur: 0.6 };
+  },
+  sauverReglageHachure(v) { Doc.cfg.outils.hachure = Object.assign({}, Doc.cfg.outils.hachure || {}, v); Outils.sauverReglages(); },
+  async zoneHachuree(e, p) {
+    const h = this.reglageHachure();
+    const o0 = View.objetSous(p[0], p[1]);
+    if (o0 && this.ferme(o0) && Doc.modifiable(o0) && ['path', 'rect', 'ellipse'].includes(o0.type) && o0.style && o0.style.fill && o0.style.fill !== 'none') {
+      Doc.tx('Zone hachurée', () => { Doc.touch(o0); o0.style = Object.assign({}, o0.style, { hachure: h, fill: h.c2 }); });
+      Outils.selectionner([o0.id]); return;
+    }
+    const subs = await Outils.zoneSous(e, { exclure: ['legende'] });
+    if (!subs) return;
+    let o;
+    Doc.tx('Zone hachurée', () => {
+      o = Doc.ajouter({ type: 'path', path: { sub: subs }, style: { fill: h.c2, hachure: h, stroke: 'none', sw: 0, evenodd: true }, origine: 'hachure' });
+    });
+    Outils.selectionner([o.id]);
+    UI.toast(`Zone hachurée (${UI.nombre(App.surface(o), 2)} m²)`, 'ok', 1500);
   },
 
   /* ---------------------------------------------------------------- grille de repérage */

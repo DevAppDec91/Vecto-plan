@@ -218,6 +218,60 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   ok(lot.join() === 'plan_multipage_page_002.dxf,plan_multipage_page_002.svg,plan_multipage_page_003.dxf,plan_multipage_page_003.svg', 'un SVG et un DXF par page cochée (pages 2 et 3) : ' + lot.join(', '));
   await win.click('#modale footer [data-r=non]');
 
+  // ---------------------------------------------------------------- modèle de plan, redressement, zone hachurée
+  const mod = await E(() => ({ cal: Doc.cfg.modele.calques.map(c => c.nom), pictos: Doc.cfg.miniatures.filter(m => m.modele).map(m => [m.nom, (Doc.cfg.calques.find(c => c.id === m.groupe) || {}).nom || '']) }));
+  const lib = await E(() => Doc.cfg.modele.legende.items.filter(i => i.type === 'text').map(i => i.fill + (i.gras ? ' gras' : '')));
+  ok(lib.length === 10 && lib.every(c => c === '#000000 gras'), 'libellés de la légende en noir gras, comme dans le modèle ' + [...new Set(lib)]);
+  ok(mod.cal.length === 14 && mod.cal[0] === 'Locaux' && mod.cal.includes('Legende VLT'), 'modèle installé : 14 calques, Locaux au fond');
+  ok(mod.pictos.length === 10 && mod.pictos.some(p => p[0] === 'Balise Gamma' && p[1] === 'Balise Gamma') && mod.pictos.some(p => /main pied/.test(p[0]) && p[1] === 'CMP'), 'pictogrammes de la légende VLT en miniatures, rangés dans leur calque ' + JSON.stringify(mod.pictos));
+  const importer = async (fx) => {
+    await E(() => { Doc.modifie = false; });
+    await mockOpen(FX(fx));
+    await win.click('#b-import');
+    await win.waitForSelector('#i-mod');
+    ok(await win.$eval('#i-mod', c => c.checked) && await win.$eval('#i-redr', c => c.checked), fx + ' : modèle et redressement cochés par défaut');
+    await win.click('#modale footer [data-r=ok]');
+    await win.waitForSelector('#modale header:has-text("Plan ouvert"), #modale header:has-text("Vectorisation terminée")', { timeout: 60000 });
+    if (await win.$('#modale header:has-text("Plan ouvert")')) await win.click('#modale footer [data-r=nouveau]');
+    await win.waitForSelector('#modale header:has-text("Vectorisation terminée")', { timeout: 60000 });
+    const t = await win.textContent('#modale');
+    await fermerModale();
+    return t;
+  };
+  const angles = () => E(() => {
+    const loc = Doc.d.calques.find(c => c.nom === 'Locaux'), out = [];
+    for (const o of Doc.d.objets) if (o.calque === loc.id && o.type === 'path') for (const s of o.path.sub) for (let i = 0; i + 1 < s.n.length; i++) {
+      const a = s.n[i], b = s.n[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y); if (L > 40) out.push(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI);
+    }
+    return out;
+  });
+  const droit = L => L.length > 3 && L.every(a => { const r = ((a % 90) + 90) % 90; return Math.min(r, 90 - r) < 0.3; });
+  let bil = await importer('plan_incline.pdf');
+  ok(/redressé/.test(bil) && /rotation de (2,9\d|3)/.test(bil), 'plan incliné de 3° : redressé automatiquement (+3°, sens horaire) ' + (bil.match(/📐[^.]*/) || [bil.slice(0, 300)])[0]);
+  ok(droit(await angles()), 'murs du plan redressé à l\'horizontale / verticale');
+  const st = await E(() => ({ cal: Doc.d.calques.map(c => c.nom + ':' + Doc.d.objets.filter(o => o.calque === c.id).length), actif: Doc.calqueActif().nom }));
+  ok(st.cal.includes('Legende VLT:20') && /^Locaux:\d+$/.test(st.cal.find(c => c.startsWith('Locaux:'))) && +st.cal.find(c => c.startsWith('Locaux:')).split(':')[1] > 5 && st.actif === 'Locaux', 'modèle appliqué : plan dans « Locaux », légende VLT (10 pictogrammes + 10 libellés) ' + st.cal.join(' '));
+  await shot('z15_modele_redresse');
+  bil = await importer('plan_portrait.pdf');
+  const pt = await E(() => ({ w: Doc.d.largeur, h: Doc.d.hauteur, tx: Doc.d.objets.filter(o => o.type === 'text' && /Local/.test(o.texte)).map(o => Math.round(o.rot || 0)) }));
+  ok(/redressé/.test(bil) && pt.w > pt.h && pt.tx.length === 3 && pt.tx.every(a => a % 360 === 0), 'plan tourné d\'un quart de tour (page portrait) : remis à l\'horizontale, textes lisibles ' + JSON.stringify(pt));
+  ok(droit(await angles()), 'murs du plan portrait à l\'horizontale / verticale');
+  // zone hachurée : bandes de 2 couleurs, même largeur et même inclinaison
+  await E(() => { Doc.cfg.outils.hachure = { c1: '#ff00ff', c2: '#ffff00', largeur: 3, angle: 30 }; });
+  await win.keyboard.press('z');
+  const zone = await E(() => { const loc = Doc.d.calques.find(c => c.nom === 'Locaux'); const b = Doc.d.objets.filter(o => o.calque === loc.id && o.type === 'path').map(o => View.bbox(o)).sort((a, c) => c.w * c.h - a.w * a.h)[0]; return [b.x + b.w * 0.75, b.y + b.h * 0.5]; });
+  { const p = await ecran(zone[0], zone[1]); await win.mouse.click(p[0], p[1]); }
+  await win.waitForTimeout(1200);
+  const hz = await E(() => { const o = Doc.d.objets.find(x => x.origine === 'hachure'); if (!o) return null; const pat = document.querySelector('#vh_' + String(o.id).replace(/[^\w-]/g, '_')); const r = pat ? [...pat.querySelectorAll('rect')].map(x => [x.getAttribute('width'), x.getAttribute('fill')]) : []; return { h: o.style.hachure, r, t: pat && pat.getAttribute('patternTransform') }; });
+  ok(hz && hz.h.type === 'bandes' && hz.r.length === 2 && hz.r[0][0] === hz.r[1][0] && hz.r[0][1] === '#ff00ff' && hz.r[1][1] === '#ffff00' && /rotate\(30\)/.test(hz.t), 'zone hachurée : 2 bandes de même largeur (magenta / jaune), inclinées à 30° ' + JSON.stringify(hz));
+  await win.keyboard.press('s');
+  await shot('z16_zone_hachuree');
+  // pictogramme du modèle placé sur le plan : rangé dans son calque
+  const mg = await E(() => { const o = Outils.insererMini('m_vlt_balise_gamma', 300, 300); return Doc.calque(o.calque).nom; });
+  ok(mg === 'Balise Gamma', 'pictogramme « Balise Gamma » placé dans le calque Balise Gamma');
+  const svgOut = await E(() => SvgIO.exportSvg(Doc.d, {}));
+  ok(/inkscape:label="Legende VLT"/.test(svgOut) && /<pattern id="hachure_/.test(svgOut), 'SVG Inkscape : calques du modèle et motif de hachures exportés');
+
   // ---------------------------------------------------------------- correspondance, équipements, base
   await win.click('[data-vue=corresp]');
   await win.waitForSelector('#zc-pieces .item');

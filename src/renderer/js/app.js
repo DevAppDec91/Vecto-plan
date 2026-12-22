@@ -7,6 +7,7 @@ const App = {
     const info = await api.info(); this.version = info.version;
     View.init(); Outils.init(); Panneaux.init();
     if (typeof Vues !== 'undefined') { Vues.init(); ZPlan.init(); }
+    if (typeof ZModele !== 'undefined') await ZModele.initialiser();
     Outils.chargerRatios();
     Doc.on(ev => {
       if (ev.type === 'charge') { View.toutRedessiner(); Outils.vider(); if (Outils.outil !== 'select') Outils.choisir('select'); Panneaux.tout(); this.titre(); $('#vide').hidden = true; requestAnimationFrame(() => View.ajuster()); }

@@ -21,10 +21,17 @@
     pris.add(id); return id;
   }
   /* hachures (motif de remplissage) : diagonale, diagonale inverse, croisée, horizontale, verticale, grille ; 2 couleurs */
-  const HACHURES = { diag: 'Diagonale', diag2: 'Diagonale inverse', croise: 'Croisée', horiz: 'Horizontale', vert: 'Verticale', grille: 'Grille' };
+  const HACHURES = { bandes: 'Bandes 2 couleurs (même largeur)', diag: 'Diagonale', diag2: 'Diagonale inverse', croise: 'Croisée', horiz: 'Horizontale', vert: 'Verticale', grille: 'Grille' };
   function hachureSvg(id, h) {
     const e = Math.max(1, +h.ecart || 6), w = Math.max(0.1, +h.epaisseur || 0.6), c1 = h.c1 || '#111827', c2 = h.c2 && h.c2 !== 'none' ? h.c2 : null;
-    const rot = { diag: 45, diag2: -45, croise: 45, horiz: 0, vert: 90, grille: 0 }[h.type] ?? 45;
+    // bandes alternées de deux couleurs, de même largeur (ecart) et de même inclinaison (angle) : motif en coordonnées du plan,
+    // donc identique et aligné sur toutes les zones
+    if (h.type === 'bandes') {
+      const ang = h.angle === undefined ? 45 : +h.angle;
+      return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${f(2 * e)}" height="${f(2 * e)}"${ang ? ` patternTransform="rotate(${f(ang, 2)})"` : ''}>` +
+        `<rect x="0" y="0" width="${f(e)}" height="${f(2 * e)}" fill="${esc(c1)}"/><rect x="${f(e)}" y="0" width="${f(e)}" height="${f(2 * e)}" fill="${esc(c2 || '#ffffff')}"/></pattern>`;
+    }
+    const rot = h.angle !== undefined ? +h.angle : ({ diag: 45, diag2: -45, croise: 45, horiz: 0, vert: 90, grille: 0 }[h.type] ?? 45);
     const deux = h.type === 'croise' || h.type === 'grille';
     return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${f(e)}" height="${f(e)}"${rot ? ` patternTransform="rotate(${rot})"` : ''}>` +
       (c2 ? `<rect width="${f(e)}" height="${f(e)}" fill="${esc(c2)}"${h.o2 !== undefined && h.o2 < 1 ? ` fill-opacity="${f(h.o2, 2)}"` : ''}/>` : '') +
