@@ -10,11 +10,26 @@ Object.assign(Outils, {
 
   /* ---------- palette (barre de contexte) ---------- */
   paletteHtml(cle) {
-    const cur = this.reg()[cle], pal = Doc.cfg.palette || Defaults.PALETTE;
-    return `<span class="palette">${pal.map(c => `<button class="pastille-c ${c.toLowerCase() === String(cur).toLowerCase() ? 'actif' : ''}" data-col="${esc(c)}" title="${esc(c)} (clic droit : retirer de la palette)" style="background:${esc(c)}"></button>`).join('')}</span>
-      <input type="color" id="cx-coul" value="${esc(cur)}" title="Couleur personnalisée"><button data-c="pal-add" title="Ajouter la couleur choisie à la palette">＋</button>`;
+    const cur = String(this.reg()[cle]).toLowerCase(), pal = Doc.cfg.palette || Defaults.PALETTE;
+    return `${this.pastillesRP(cur)}<span class="sep"></span><span class="palette" title="Ma palette">${pal.map(c => `<button class="pastille-c ${c.toLowerCase() === cur ? 'actif' : ''}" data-col="${esc(c)}" title="${esc(c)} (clic droit : retirer de la palette)" style="background:${esc(c)}"></button>`).join('')}</span>
+      <input type="color" id="cx-coul" value="${esc(this.reg()[cle])}" title="Couleur personnalisée"><button data-c="pal-add" title="Ajouter la couleur choisie à la palette">＋</button>`;
+  },
+  /* couleurs du zonage radioprotection : pastilles nommées, toujours proposées en tête */
+  pastillesRP(cur, aide) {
+    return `<span class="palette-rp" title="Couleurs du zonage radioprotection">${Defaults.COULEURS_RP.map(r => `<button class="pastille-rp ${r.couleur.toLowerCase() === String(cur || '').toLowerCase() ? 'actif' : ''}" data-rp="${r.couleur}" title="${esc(r.nom)} ${r.couleur}${aide ? ' — ' + aide : ''}" style="background:${r.couleur};color:${ZB.texteSur(r.couleur)}">${r.code}</button>`).join('')}</span>`;
+  },
+  /* liste de suggestions de tous les sélecteurs de couleur de l'application : zonage RP puis palette */
+  suggestionsCouleurs() {
+    let dl = document.getElementById('couleurs-suggerees');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'couleurs-suggerees'; document.body.appendChild(dl); }
+    const cols = [...new Set(Defaults.COULEURS_RP.map(r => r.couleur.toLowerCase()).concat(((Doc.cfg && Doc.cfg.palette) || Defaults.PALETTE).map(c => c.toLowerCase())))];
+    dl.innerHTML = cols.map(c => `<option value="${esc(c)}"></option>`).join('');
+    const lier = racine => racine.querySelectorAll && racine.querySelectorAll('input[type=color]:not([list])').forEach(i => i.setAttribute('list', 'couleurs-suggerees'));
+    lier(document);
+    if (!this._obsCouleurs) { this._obsCouleurs = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input[type=color]:not([list])')) n.setAttribute('list', 'couleurs-suggerees'); lier(n); } }); this._obsCouleurs.observe(document.body, { childList: true, subtree: true }); }
   },
   lierPalette(bar, cle) {
+    bar.querySelectorAll('.pastille-rp').forEach(b => b.addEventListener('click', () => { this.reg()[cle] = b.dataset.rp; this.sauverReglages(); this.contexte(); }));
     bar.querySelectorAll('.pastille-c').forEach(b => {
       b.addEventListener('click', () => { this.reg()[cle] = b.dataset.col; this.sauverReglages(); this.contexte(); });
       b.addEventListener('contextmenu', e => {
@@ -26,7 +41,7 @@ Object.assign(Outils, {
     const add = bar.querySelector('[data-c=pal-add]');
     if (add) add.addEventListener('click', () => {
       const v = ($('#cx-coul') || {}).value; if (!v) return;
-      if (!Doc.cfg.palette.includes(v)) { Doc.cfg.palette.push(v); this.sauverReglages(); }
+      if (!Doc.cfg.palette.includes(v)) { Doc.cfg.palette.push(v); this.sauverReglages(); this.suggestionsCouleurs(); }
       this.reg()[cle] = v; this.contexte(); UI.toast('Couleur ajoutée à la palette', 'ok', 1200);
     });
   },

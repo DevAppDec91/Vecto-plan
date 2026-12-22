@@ -272,6 +272,90 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   const svgOut = await E(() => SvgIO.exportSvg(Doc.d, {}));
   ok(/inkscape:label="Legende VLT"/.test(svgOut) && /<pattern id="hachure_/.test(svgOut), 'SVG Inkscape : calques du modèle et motif de hachures exportés');
 
+  // ---------------------------------------------------------------- couleurs du zonage RP dans les palettes
+  await win.keyboard.press('Escape');
+  await win.click('[data-outil=pot]');
+  const prp = await win.$$eval('#contexte .pastille-rp', b => b.map(x => x.textContent + ' ' + x.dataset.rp));
+  ok(prp.join() === 'ZS #0070C0,ZCV #00B050,ZCJ #FFFF00,ZCO #ED7D31,ZCR #C00000,ZND #A6A6A6', 'pot de peinture : 6 couleurs du zonage RP en tête (bleu, vert, jaune, orange, rouge, gris)');
+  await win.click('#contexte .pastille-rp:has-text("ZCJ")');
+  ok(await E(() => Doc.cfg.outils.couleur) === '#FFFF00' && await win.$('#contexte .pastille-rp.actif:has-text("ZCJ")'), 'clic sur ZCJ : couleur jaune choisie');
+  await win.click('[data-outil=hachure]');
+  await win.click('#contexte .pastille-rp:has-text("ZCR")');
+  await win.click('#contexte .pastille-rp:has-text("ZS")', { button: 'right' });
+  const hr = await E(() => Doc.cfg.outils.hachure);
+  ok(hr.c1 === '#C00000' && hr.c2 === '#0070C0' && await win.$eval('#cz-h1', i => i.value) === '#c00000', 'hachures : clic = couleur 1 (rouge), clic droit = couleur 2 (bleu)');
+  const dl = await E(() => ({ list: [...document.querySelectorAll('input[type=color]')].every(i => i.getAttribute('list') === 'couleurs-suggerees'), opts: [...document.querySelectorAll('#couleurs-suggerees option')].map(o => o.value) }));
+  ok(dl.list && ['#0070c0', '#00b050', '#ffff00', '#ed7d31', '#c00000', '#a6a6a6'].every(c => dl.opts.includes(c)), 'tous les sélecteurs de couleur proposent les couleurs du zonage RP');
+  await shot('z17_palette_rp');
+  await win.click('[data-outil=select]');
+
+  // ---------------------------------------------------------------- onglet Export : partie et format
+  await E(() => { Outils.vider(); });
+  await win.click('[data-onglet=export]');
+  await win.waitForSelector('#o-export input[name=xp-partie][value=zone]');
+  ok(await win.$$eval('#o-export input[name=xp-format]', i => i.map(x => x.value).join()) === 'pdf,svg,dxf,png,jpg', 'onglet Export : formats PDF, SVG, DXF, PNG, JPEG');
+  await win.waitForSelector('#xp-apercu img');
+  // zone tracée à la souris, export PNG
+  await win.check('#o-export input[name=xp-partie][value=zone]');
+  const zb = await E(() => { const loc = Doc.d.calques.find(c => c.nom === 'Locaux'); return View.bboxDe(Doc.d.objets.filter(o => o.calque === loc.id)); });
+  const nAvant = await E(() => Doc.d.objets.length);
+  const za = await ecran(zb.x - 5, zb.y - 5), zc = await ecran(zb.x + zb.w * 0.5, zb.y + zb.h + 5);
+  await win.mouse.move(za[0], za[1]); await win.mouse.down(); await win.mouse.move(zc[0], zc[1], { steps: 5 }); await win.mouse.up();
+  await win.waitForSelector('#o-export:has-text("Zone de")');
+  ok(await E(() => Doc.d.objets.length) === nAvant && await E(() => Outils.objets().length) === 0, 'tracé de la zone sans dessiner ni sélectionner sur le plan');
+  await win.check('#o-export input[name=xp-format][value=png]');
+  await win.waitForSelector('#xp-dpi');
+  await win.selectOption('#xp-dpi', '150');
+  await win.waitForSelector('#xp-apercu img');
+  const info = await win.textContent('#xp-info');
+  const png = path.join(RES, 'zone.png');
+  await mockSave(png);
+  await win.click('#o-export [data-x=exporter]');
+  for (let i = 0; i < 40 && !fs.existsSync(png); i++) await win.waitForTimeout(250);
+  const pb = fs.readFileSync(png), pw = pb.readUInt32BE(16), ph = pb.readUInt32BE(20);
+  const att = /(\d+) × (\d+) px/.exec(info);
+  ok(pb.slice(1, 4).toString() === 'PNG' && att && pw === +att[1] && ph === +att[2] && pw > 300 && pw < ph * 3, `export PNG de la zone tracée (${pw} × ${ph} px à 150 ppp)`);
+  await shot('z18_export_zone');
+  // calques choisis, export SVG recadré
+  await win.check('#o-export input[name=xp-partie][value=calques]');
+  await win.click('#o-export [data-x=cal-aucun]');
+  const idLeg = await E(() => Doc.d.calques.find(c => c.nom === 'Legende VLT').id);
+  await win.check(`#o-export [data-cal="${idLeg}"]`);
+  await win.check('#o-export input[name=xp-format][value=svg]');
+  const svgf = path.join(RES, 'legende.svg');
+  await mockSave(svgf);
+  await win.click('#o-export [data-x=exporter]');
+  for (let i = 0; i < 40 && !fs.existsSync(svgf); i++) await win.waitForTimeout(250);
+  const sv = fs.readFileSync(svgf, 'utf8'), vb = /viewBox="([^"]+)"/.exec(sv)[1].split(' ').map(Number);
+  ok(/inkscape:label="Legende VLT"/.test(sv) && !/inkscape:label="Locaux"/.test(sv) && /Controleur main pied/.test(sv) && vb[2] < await E(() => Doc.d.largeur) / 2, 'export SVG du seul calque « Legende VLT », recadré sur son contenu ' + vb.map(Math.round));
+  // sélection, export JPEG puis PDF
+  await E(() => { const o = Doc.d.objets.find(x => x.origine === 'hachure'); Outils.selectionner([o.id]); });
+  await win.check('#o-export input[name=xp-partie][value=sel]');
+  await win.check('#o-export input[name=xp-format][value=jpg]');
+  const jpg = path.join(RES, 'sel.jpg');
+  await mockSave(jpg);
+  await win.click('#o-export [data-x=exporter]');
+  for (let i = 0; i < 40 && !fs.existsSync(jpg); i++) await win.waitForTimeout(250);
+  ok(fs.existsSync(jpg) && fs.readFileSync(jpg)[0] === 0xff && fs.readFileSync(jpg)[1] === 0xd8, 'export JPEG de la sélection (zone hachurée)');
+  await win.check('#o-export input[name=xp-format][value=pdf]');
+  const pdfs = path.join(RES, 'sel.pdf');
+  await mockSave(pdfs);
+  await win.click('#o-export [data-x=exporter]');
+  await win.waitForSelector('#xp-f');
+  await win.click('#modale footer [data-r=ok]');
+  for (let i = 0; i < 60 && !fs.existsSync(pdfs); i++) await win.waitForTimeout(500);
+  ok(fs.existsSync(pdfs) && fs.readFileSync(pdfs).slice(0, 4).toString() === '%PDF', 'export PDF de la sélection');
+  await win.check('#o-export input[name=xp-format][value=dxf]');
+  const dxs = path.join(RES, 'sel.dxf');
+  await mockSave(dxs);
+  await win.click('#o-export [data-x=exporter]');
+  await win.click('#modale footer [data-r=reel]');
+  for (let i = 0; i < 20 && !fs.existsSync(dxs); i++) await win.waitForTimeout(300);
+  const dxt = fs.readFileSync(dxs, 'utf8');
+  ok(/AC1009/.test(dxt) && (dxt.match(/POLYLINE/g) || []).length <= 2, 'export DXF de la sélection seule');
+  await shot('z19_onglet_export');
+  await win.click('[data-onglet=calques]');
+
   // ---------------------------------------------------------------- correspondance, équipements, base
   await win.click('[data-vue=corresp]');
   await win.waitForSelector('#zc-pieces .item');

@@ -10,7 +10,7 @@ const Config = {
       onOpen: (m) => { this.m = m; this.rendre(); } });
     if (r === 'ok') {
       try { Doc.cfg = await api.setConfig(this.tmp); } catch (e) { UI.erreur(e); return; }
-      Outils.chargerRatios(); Panneaux.tout(); Outils.contexte();
+      Outils.chargerRatios(); Outils.suggestionsCouleurs(); Panneaux.tout(); Outils.contexte();
       UI.toast('Configuration enregistrée', 'ok');
     }
   },
@@ -109,12 +109,18 @@ const Config = {
   o_palette(box) {
     const c = this.tmp;
     if (!Array.isArray(c.palette)) c.palette = Defaults.PALETTE.slice();
-    box.innerHTML = `<p class="note">Couleurs proposées par le pot de peinture et le crayon. Cliquez une couleur pour la modifier ; ✕ pour la retirer. Dans la barre de l'outil, ＋ ajoute la couleur personnalisée choisie et un clic droit retire une couleur.</p>
+    box.innerHTML = `<h3>Couleurs du zonage radioprotection</h3>
+      <p class="note">Toujours proposées en tête de la barre du pot de peinture, du crayon et des hachures, et dans tous les sélecteurs de couleur de l'application.</p>
+      <div class="boutons">${Defaults.COULEURS_RP.map(r => `<span style="display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bord);border-radius:6px;padding:3px 8px"><i style="display:inline-block;width:26px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,.3);background:${r.couleur}"></i><b>${r.code}</b> ${esc(r.nom.split(' — ')[0])} <small>${r.couleur}</small></span>`).join('')}</div>
+      <div class="boutons"><button id="pl-rp">＋ Ajouter aussi ces couleurs à ma palette</button></div>
+      <h3>Ma palette</h3>
+      <p class="note">Couleurs proposées par le pot de peinture et le crayon. Cliquez une couleur pour la modifier ; ✕ pour la retirer. Dans la barre de l'outil, ＋ ajoute la couleur personnalisée choisie et un clic droit retire une couleur.</p>
       <div class="boutons" id="pl-liste">${c.palette.map((col, i) => `<span style="display:inline-flex;align-items:center;gap:2px;border:1px solid var(--bord);border-radius:6px;padding:3px"><input type="color" data-i="${i}" value="${esc(col)}"><button data-del="${i}" title="Retirer">✕</button></span>`).join('')}</div>
       <div class="boutons"><input type="color" id="pl-new" value="#38bdf8"><button id="pl-add" class="primaire">＋ Ajouter à la palette</button><button id="pl-raz">↺ Palette d'origine</button></div>`;
     $$('#pl-liste input', box).forEach(i => i.addEventListener('change', () => { c.palette[+i.dataset.i] = i.value; }));
     $$('#pl-liste [data-del]', box).forEach(b => b.addEventListener('click', () => { if (c.palette.length > 1) c.palette.splice(+b.dataset.del, 1); this.rendre(); }));
     $('#pl-add', box).addEventListener('click', () => { const v = $('#pl-new', box).value; if (!c.palette.includes(v)) c.palette.push(v); this.rendre(); });
+    $('#pl-rp', box).addEventListener('click', () => { for (const r of Defaults.COULEURS_RP) if (!c.palette.some(x => x.toLowerCase() === r.couleur.toLowerCase())) c.palette.push(r.couleur); this.rendre(); });
     $('#pl-raz', box).addEventListener('click', () => { c.palette = Defaults.PALETTE.slice(); this.rendre(); });
   },
 

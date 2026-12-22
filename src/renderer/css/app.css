@@ -244,3 +244,17 @@ table.z-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .page-pdf span { font-size: 12px; display: flex; align-items: center; gap: 4px; }
 .page-pdf:has(input:checked) { background: var(--accent-clair); }
 button.petit { min-height: 22px; padding: 0 8px; font-size: 12px; }
+/* couleurs du zonage radioprotection */
+.palette-rp { display: inline-flex; gap: 2px; }
+.pastille-rp { min-width: 30px; height: 22px; min-height: 22px; padding: 0 3px; border-radius: 4px; border: 1px solid rgba(0,0,0,.35); font-size: 10px; font-weight: bold; line-height: 1; }
+.pastille-rp.actif { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pastille-c { width: 22px; height: 22px; min-height: 22px; }
+/* onglet Export */
+#o-export .apercu { border: 1px solid var(--bord); border-radius: 6px; background: #fff repeating-conic-gradient(#f1f5f9 0 25%, #fff 0 50%) 0 0 / 12px 12px; min-height: 120px; display: flex; align-items: center; justify-content: center; margin: 6px 0; }
+#o-export .apercu img { max-width: 100%; max-height: 220px; }
+#o-export .choix { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0 8px; }
+#o-export .choix label { display: flex; align-items: center; gap: 4px; border: 1px solid var(--bord); border-radius: 6px; padding: 5px 6px; cursor: pointer; }
+#o-export .choix label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+#o-export .liste-calques { max-height: 150px; overflow: auto; border: 1px solid var(--bord); border-radius: 6px; padding: 4px 6px; }
+#o-export .liste-calques label { display: block; }
+.cadre-export { position: fixed; border: 2px dashed #dc2626; background: rgba(220,38,38,.08); pointer-events: none; z-index: 50; }

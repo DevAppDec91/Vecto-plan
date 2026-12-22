@@ -90,6 +90,14 @@
   /* palette du pot de peinture et du crayon (personnalisable dans la configuration) */
   const PALETTE = ['#111827', '#ffffff', '#9ca3af', '#dc2626', '#f97316', '#f59e0b', '#fde047', '#84cc16', '#16a34a', '#059669',
     '#a7f3d0', '#0ea5e9', '#2563eb', '#bfdbfe', '#7c3aed', '#ddd6fe', '#db2777', '#fbcfe8', '#92400e', '#fef3c7'];
+  /* couleurs usuelles du zonage radioprotection (bleu, vert, jaune, orange, rouge, gris), identiques aux fiches Word et à la légende du PDF */
+  const COULEURS_RP = [
+    { code: 'ZS', nom: 'Bleu — zone surveillée', couleur: '#0070C0' },
+    { code: 'ZCV', nom: 'Vert — zone contrôlée verte', couleur: '#00B050' },
+    { code: 'ZCJ', nom: 'Jaune — zone contrôlée jaune', couleur: '#FFFF00' },
+    { code: 'ZCO', nom: 'Orange — zone contrôlée orange', couleur: '#ED7D31' },
+    { code: 'ZCR', nom: 'Rouge — zone contrôlée rouge', couleur: '#C00000' },
+    { code: 'ZND', nom: 'Gris — zone non délimitée (hors zone réglementée)', couleur: '#A6A6A6' }];
   const OUTILS = { couleur: '#a7f3d0', opacite: 0.6, contour: false, crayonTaille: 1, crayonFinesse: 3, crayonOpacite: 1, crayonCouleur: '#2563eb', crayonFermer: true,
     gommeTaille: 16, gommeMode: 'couper', gommeCalqueActif: true };
   /* motif de nommage proposé pour un calque qui n'en a pas : 3 premières lettres du nom */
@@ -129,7 +137,7 @@
   }
 
   return {
-    ROLES, CALQUES, MINIATURES, IMPORT, DETECTION, PALETTE, OUTILS, VERSION_CONFIG, migrer, motifPour,
+    ROLES, CALQUES, MINIATURES, IMPORT, DETECTION, PALETTE, COULEURS_RP, OUTILS, VERSION_CONFIG, migrer, motifPour,
     config() {
       return { nommageAuto: true, calques: JSON.parse(JSON.stringify(CALQUES)), miniatures: JSON.parse(JSON.stringify(MINIATURES)),
         import: Object.assign({}, IMPORT), detection: Object.assign({}, DETECTION), majSource: 'github', majDossier: '', majAuto: true, unite: 'mm',

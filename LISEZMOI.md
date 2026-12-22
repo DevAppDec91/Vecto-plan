@@ -1,6 +1,14 @@
-# Vecto Plans 2.2.0
+# Vecto Plans 2.3.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.3.0 : onglet Export, couleurs du zonage radioprotection
+
+- **Onglet « Export »** (panneau de droite, à côté de Pièces) :
+  - **partie à exporter** : plan entier (calques visibles), calques choisis (cases à cocher), sélection, ou zone rectangulaire tracée à la souris sur le plan ; recadrage sur le contenu et marge réglables ;
+  - **format** : PDF (A4 à A0, cartouche, légendes), SVG Inkscape, DXF, PNG (fond transparent) ou JPEG (fond blanc) avec résolution au choix (96 à 600 ppp) ;
+  - aperçu de ce qui sera exporté, avec ses dimensions (mm, pixels) avant de cliquer sur ⬇ Exporter.
+- **Couleurs du zonage radioprotection** toujours à portée de clic : bleu (ZS), vert (ZCV), jaune (ZCJ), orange (ZCO), rouge (ZCR) et gris (ZND), en pastilles nommées en tête de la barre du pot de peinture, du crayon et des hachures (hachures : clic = couleur 1, clic droit = couleur 2). Elles sont aussi proposées dans **tous les sélecteurs de couleur** de l'application, avec votre palette. Configuration → 🎨 Palette les présente et peut les ajouter à votre palette.
 
 ## 2.2.0 : modèle de plan, redressement automatique, zones hachurées
 

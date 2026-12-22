@@ -4,7 +4,8 @@
 const ZExport = {
   FORMATS: { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] },
 
-  async pdf() {
+  /* src (onglet Export) : { d: document partiel (calques / objets choisis), cadre: zone recadrée en points du plan } */
+  async pdf(src) {
     if (!Doc.d) return;
     const d = Doc.d, p = d.plan || {};
     const mem = JSON.parse(localStorage.getItem('vp_pdf') || '{}');
@@ -37,20 +38,21 @@ const ZExport = {
     if (r !== 'ok') return;
     localStorage.setItem('vp_pdf', JSON.stringify(Object.assign({}, v, { date: undefined })));
     try {
-      const html = await this.htmlPdf(v);
+      const html = await this.htmlPdf(v, src);
       const f = await ZB.call('exportPdf', { html, format: v.format, paysage: v.o === 'p', nom: v.titre || d.nom });
       if (f) UI.toast('PDF exporté : ' + f, 'ok', 6000);
     } catch (e) { UI.erreur(e); }
   },
-  async htmlPdf(v) {
+  async htmlPdf(v, src) {
     const d = Doc.d, [a, b] = this.FORMATS[v.format], W = v.o === 'p' ? a : b, H = v.o === 'p' ? b : a;   // mm
     const marge = 10, cartH = v.cart ? 28 : 0;
     const zoneW = W - 2 * marge, zoneH = H - 2 * marge - cartH;
-    const k = Math.min(zoneW / (d.largeur / MM), zoneH / (d.hauteur / MM));   // mm imprimés par mm du plan
+    const cadre = (src && src.cadre) || { x: 0, y: 0, w: d.largeur, h: d.hauteur };
+    const k = Math.min(zoneW / (cadre.w / MM), zoneH / (cadre.h / MM));   // mm imprimés par mm du plan
     const echImp = Math.round((d.echelle || 100) / k);
-    const visibles = Object.assign({}, d, { calques: d.calques.filter(c => c.visible !== false), objets: d.objets.filter(o => { const c = Doc.calque(o.calque); return c && c.visible !== false; }) });
+    const visibles = (src && src.d) || Object.assign({}, d, { calques: d.calques.filter(c => c.visible !== false), objets: d.objets.filter(o => { const c = Doc.calque(o.calque); return c && c.visible !== false; }) });
     let svg = SvgIO.exportSvg(visibles, { version: App.version }).replace(/^<\?xml[^>]*>\s*/, '').replace(/<!--[^]*?-->/, '');
-    svg = svg.replace(/<svg width="[^"]*" height="[^"]*"/, `<svg width="${(d.largeur / MM * k).toFixed(2)}mm" height="${(d.hauteur / MM * k).toFixed(2)}mm"`);
+    svg = this.recadrer(svg, cadre, k);
     const L = ['<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>',
       `@page { size: ${W}mm ${H}mm; margin: 0 } body { margin: 0; font-family: Arial, sans-serif; color: #111 } .page { width: ${W}mm; height: ${H}mm; position: relative; overflow: hidden; page-break-after: always; box-sizing: border-box }`,
       `.cadre { position: absolute; left: ${marge}mm; top: ${marge}mm; width: ${zoneW}mm; height: ${zoneH + cartH}mm; border: 0.4mm solid #111; box-sizing: border-box }`,
@@ -97,12 +99,18 @@ const ZExport = {
     return L.join('\n').replace(/page-break-after: always; box-sizing: border-box }/, 'page-break-after: always; box-sizing: border-box } .page:last-child { page-break-after: auto }');
   },
 
-  async dxf() {
+  /* cadre (points du plan) appliqué à la racine d'un SVG exporté ; k : mm imprimés par mm du plan */
+  recadrer(svg, c, k = 1) {
+    const f = v => (Math.round(v * 1000) / 1000).toString();
+    return svg.replace(/<svg width="[^"]*" height="[^"]*" viewBox="[^"]*"/, `<svg width="${f(c.w / MM * k)}mm" height="${f(c.h / MM * k)}mm" viewBox="${f(c.x)} ${f(c.y)} ${f(c.w)} ${f(c.h)}"`);
+  },
+
+  async dxf(src) {
     if (!Doc.d) return;
     const r = await UI.choix('📐 Exporter en DXF', `Coordonnées du DXF :`, [{ id: 'papier', texte: 'mm du papier' }, { id: 'reel', texte: `mm réels (échelle 1:${Doc.d.echelle || 100})`, primaire: true }]);
     if (!r) return;
-    const e = Dxf.exporter(Doc.d, { reel: r === 'reel' });
-    const f = await ZB.run('saveText', { contenu: e.texte, nom: (Doc.d.nom || 'plan').replace(/[\\/:*?"<>|]/g, '_') + '.dxf', titre: 'Exporter le plan en DXF', ext: 'dxf' });
+    const e = Dxf.exporter((src && src.d) || Doc.d, { reel: r === 'reel' });
+    const f = await ZB.run('saveText', { contenu: e.texte, nom: ((src && src.nom) || Doc.d.nom || 'plan').replace(/[\\/:*?"<>|]/g, '_') + '.dxf', titre: 'Exporter le plan en DXF', ext: 'dxf' });
     if (f) UI.toast(`DXF exporté (${e.entites} entités) : ${f}`, 'ok', 6000);
   },
   async importerDxf() {

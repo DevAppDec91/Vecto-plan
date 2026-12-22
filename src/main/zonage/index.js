@@ -343,6 +343,15 @@ class ZonageService {
     fs.writeFileSync(out, contenu, 'utf8');
     return out;
   }
+  /* image exportée (PNG, JPEG) : contenu en base64 */
+  async saveBinary({ base64, nom, titre, ext }) {
+    const e = String(ext || 'png').toLowerCase();
+    if (!['png', 'jpg', 'jpeg'].includes(e)) throw new Error('Format non pris en charge : ' + e);
+    const out = await this.enregistrerFichier(titre || 'Enregistrer', nom, [{ name: e.toUpperCase(), extensions: [e] }]);
+    if (!out) return null;
+    fs.writeFileSync(out, Buffer.from(String(base64 || ''), 'base64'));
+    return out;
+  }
   async openText({ titre, ext }) {
     const f = await this.ouvrirFichier(titre || 'Ouvrir', [{ name: ext.toUpperCase(), extensions: [ext] }]);
     if (!f) return null;
@@ -380,6 +389,6 @@ const METHODES = ['etat', 'listRecords', 'distinct', 'getRecord', 'saveRecord', 
   'listPlans', 'niveaux', 'savePlan', 'openPlan', 'deletePlan', 'resyncPlanFiles', 'ouvrirFichierPlan', 'rattacherSvg',
   'snapshot', 'autoMatch', 'applyColors', 'link', 'unlink', 'validate', 'colorRules', 'saveColorRules', 'resolveColors',
   'symbolTypes', 'saveSymbolType', 'listing', 'updateSymbol', 'deleteSymbol', 'renumber',
-  'layersFor', 'addLayerFile', 'updateLayer', 'deleteLayer', 'layerContent', 'reseau', 'exportPdf', 'saveText', 'openText', 'symbolIcon', 'choisirDossier', 'ecrireFichiers', 'ouvrirDossier'];
+  'layersFor', 'addLayerFile', 'updateLayer', 'deleteLayer', 'layerContent', 'reseau', 'exportPdf', 'saveText', 'saveBinary', 'openText', 'symbolIcon', 'choisirDossier', 'ecrireFichiers', 'ouvrirDossier'];
 
 module.exports = { ZonageService, METHODES };

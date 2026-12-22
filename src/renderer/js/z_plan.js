@@ -102,7 +102,7 @@ const ZPlan = {
     if (Outils.outil === 'piece') return '<span class="titre">Pièce</span><button data-z="detect" title="Détection automatique de toutes les pièces du plan">⚡ Détecter toutes les pièces</button><button data-z="conv" title="Déclarer pièces les formes fermées sélectionnées">⬠ Sélection → pièces</button><span class="sep"></span>';
     if (Outils.outil === 'hachure') {
       const h = this.reglageHachure();
-      return `<span class="titre">Zone hachurée</span><label>Couleur 1 <input id="cz-h1" type="color" value="${h.c1}"></label><label>Couleur 2 <input id="cz-h2" type="color" value="${h.c2}"></label>
+      return `<span class="titre">Zone hachurée</span><label>Couleur 1 <input id="cz-h1" type="color" value="${h.c1}"></label><label>Couleur 2 <input id="cz-h2" type="color" value="${h.c2}"></label>${Outils.pastillesRP('', 'clic : couleur 1 · clic droit : couleur 2')}
         <label>Largeur des bandes <input id="cz-hl" type="number" min="0.5" step="0.5" value="${UI.nombre(h.ecart / MM, 1).replace(',', '.')}" style="width:60px"> mm</label>
         <label>Inclinaison <input id="cz-ha" type="number" min="-90" max="90" step="5" value="${h.angle}" style="width:60px"> °</label>
         <svg width="54" height="22" style="border:1px solid var(--bord);border-radius:4px;vertical-align:middle"><defs>${SvgIO.hachureSvg('cz-hap', Object.assign({}, h, { ecart: 4 }))}</defs><rect width="54" height="22" fill="url(#cz-hap)"/></svg>
@@ -121,6 +121,10 @@ const ZPlan = {
         Doc.tx('Hachures', () => objs.forEach(o => { Doc.touch(o); o.style = Object.assign({}, o.style, { hachure: h, fill: h.c2 }); }));
       } else this.convertirEnPieces();
     }));
+    $$('.pastille-rp', bar).forEach(b => {
+      b.addEventListener('click', () => { this.sauverReglageHachure({ c1: b.dataset.rp }); Outils.contexte(); });
+      b.addEventListener('contextmenu', e => { e.preventDefault(); this.sauverReglageHachure({ c2: b.dataset.rp }); Outils.contexte(); });
+    });
     const hv = { 'cz-h1': 'c1', 'cz-h2': 'c2', 'cz-hl': 'largeur', 'cz-ha': 'angle' };
     for (const [id, k] of Object.entries(hv)) { const i = $('#' + id, bar); if (i) i.addEventListener('change', () => { this.sauverReglageHachure({ [k]: i.type === 'color' ? i.value : (+i.value || 0) }); Outils.contexte(); }); }
   },

@@ -7,8 +7,9 @@ const Panneaux = {
   onglet(n) {
     $$('#panneau .onglets button').forEach(b => b.classList.toggle('actif', b.dataset.onglet === n));
     $$('#panneau .onglet').forEach(o => o.classList.toggle('actif', o.id === 'o-' + n));
+    if (n === 'export' && typeof ZExportPanneau !== 'undefined') ZExportPanneau.rendre();
   },
-  tout() { this.calques(); this.props(); this.minis(); },
+  tout() { this.calques(); this.props(); this.minis(); if (typeof ZExportPanneau !== 'undefined' && $('#o-export.actif')) ZExportPanneau.rendre(); },
 
   /* ---------- calques ---------- */
   calques() {
