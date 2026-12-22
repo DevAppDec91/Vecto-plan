@@ -1,0 +1,22 @@
+<h1>Importer et vectoriser un PDF</h1>
+<p><b>📄 Importer PDF</b> (<kbd>Ctrl</kbd>+<kbd>I</kbd>) ouvre la fenêtre de vectorisation, avec l'aperçu de la page.</p>
+<img src="img/import.jpg" alt="Fenêtre d'import d'un PDF">
+<h2>Réglages principaux</h2>
+<ul>
+  <li><b>Mode</b> : <i>tracés du PDF</i> (plan vectoriel, le plus précis) ou <i>tracé de l'image</i> (plan scanné). Le diagnostic sous l'aperçu indique lequel convient.</li>
+  <li><b>Pages</b> (PDF de plusieurs pages) : cochez les pages à vectoriser, puis choisissez de les placer côte à côte, l'une sous l'autre, ou un fichier par page.</li>
+  <li><b>Échelle</b> du plan (1:100, 1:50…) : sert aux mesures réelles. Elle se corrige après coup avec l'outil <b>Calibrer</b> (<kbd>L</kbd>) sur une cote connue.</li>
+  <li><b>Redresser automatiquement le plan</b> : un plan tourné d'un quart de tour (page portrait, textes verticaux ou à l'envers) est remis à l'horizontale et une petite inclinaison (scan de travers) est corrigée. Le bilan indique la rotation appliquée.</li>
+  <li><b>Appliquer le modèle</b> : le plan va dans le calque <b>Locaux</b>, les calques du modèle sont créés (DeD - radiamètre, Frottis, Mousseline, Balise Gamma, CMP, CCE…) et la <b>légende VLT</b> est ajoutée.</li>
+  <li><b>Textes</b>, <b>fond PDF</b> (image du plan d'origine sous le dessin, calque verrouillé), <b>fermeture des portes</b> (largeur maximale en mètres).</li>
+</ul>
+<h2>Bilan</h2>
+<img src="img/bilan.jpg" alt="Bilan de la vectorisation">
+<p>Le bilan donne le nombre de formes par calque, le poids du fichier et le redressement. Tout est annulable (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).</p>
+<h2>Après l'import</h2>
+<ul>
+  <li><b>🪶 Alléger</b> : arrondis, doublons, micro-segments, fusion des tracés, calques vides.</li>
+  <li><b>🚪 Fermer les formes</b> : ferme les ouvertures (portes) pour que les locaux soient des formes fermées (remplissage, détection des pièces).</li>
+  <li>Onglet <b>Pièces</b> → <i>Détecter</i> : crée les pièces et les nomme d'après les textes du plan (voir <a href="zonage.html">Zonage</a>).</li>
+</ul>
+<p class="astuce">Plusieurs pages d'un même PDF en fichiers séparés : 🗄 Plans base → <i>Vectoriser plusieurs pages</i> (un SVG et un DXF par page).</p>

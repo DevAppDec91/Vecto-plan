@@ -1,0 +1,22 @@
+<h1>Dépannage</h1>
+<h2>L'antivirus (Norton « Unproven.Insight »…) bloque Vecto_Plans.exe</h2>
+<p>Depuis la version 2.0.1, <code>Vecto_Plans.exe</code> est le moteur Electron officiel, identique d'une version à l'autre : une exclusion ou une réputation acquise reste valable. Restaurez le fichier depuis la quarantaine et ajoutez une exclusion du dossier si besoin ; les mises à jour par zip ne remplacent plus le programme.</p>
+<h2>L'aide .chm affiche « Impossible d'afficher la page »</h2>
+<p>Windows bloque les .chm ouverts depuis un partage réseau ou téléchargés. Vecto Plans copie l'aide dans votre profil local avant de l'ouvrir ; si le problème persiste, utilisez <b>❓ Aide → Aide dans l'application</b> (même contenu).</p>
+<h2>La mise à jour ne s'installe pas</h2>
+<ul>
+  <li>« dossier du programme non modifiable » : déplacez Vecto Plans dans un dossier à vous (Documents…) ou copiez <code>app.asar</code> à la main.</li>
+  <li>« moteur Electron différent » : téléchargez le zip complet et remplacez tout le dossier (gardez <code>Vecto_Plans_donnees</code>).</li>
+  <li>« empreinte SHA-256 différente » : fichier incomplet ; téléchargez-le de nouveau.</li>
+  <li>Le fichier <code>journal.log</code> du dossier de données (⚙ Configuration → Général → <i>Ouvrir le dossier de données</i>) détaille chaque étape.</li>
+</ul>
+<h2>Le plan importé est vide, de travers ou très lourd</h2>
+<ul>
+  <li>Plan scanné : choisissez le mode <i>tracé de l'image</i> et ajustez le seuil.</li>
+  <li>Redressement : décochez « Redresser automatiquement » si le plan est volontairement oblique.</li>
+  <li>Fichier lourd : <b>🪶 Alléger</b> (précision, simplification, fusion des tracés).</li>
+</ul>
+<h2>Les pièces ne sont pas détectées</h2>
+<p>Les murs doivent former des contours fermés : <b>🚪 Fermer les formes</b> (largeur des portes), puis relancez la détection avec une fermeture plus grande.</p>
+<h2>Je ne trouve plus l'onglet Miniatures</h2>
+<p>Depuis la version 2.5.0, les pictogrammes sont dans l'onglet <b>Équipements</b>, section <i>⚑ Autres pictogrammes</i>.</p>

@@ -168,6 +168,12 @@ const Config = {
     api.info().then(i => { $('#cf-info', box).innerHTML = `Vecto Plans <b>${esc(i.version)}</b> · moteur Electron ${esc(i.electron)}<br>Données : ${esc(i.dataDir)}`; });
   },
 
+  /* plan modifié avant un redémarrage (mise à jour) : l'enregistrer, ou confirmer la perte des modifications */
+  async planAvantRedemarrage() {
+    if (!Doc.d || !Doc.modifie) return true;
+    if (confirm(`Le plan « ${Doc.d.nom || 'sans titre'} » a des modifications non enregistrées.\n\nOK : l'enregistrer avant le redémarrage\nAnnuler : choisir de continuer sans enregistrer`)) return await App.enregistrer(false);
+    return confirm('Redémarrer sans enregistrer ? Les modifications du plan seront perdues.');
+  },
   o_maj(box) {
     const c = this.tmp;
     box.innerHTML = `<div class="encart" id="mj-etat">…</div>
@@ -180,7 +186,14 @@ const Config = {
     const sync = () => { c.majSource = $('input[name=mj-src]:checked', box).value; c.majDossier = $('#mj-dir', box).value.trim(); c.majAuto = $('#mj-auto', box).checked; };
     box.querySelectorAll('input').forEach(i => i.addEventListener('change', sync));
     const etat = (txt) => { $('#mj-etat', box).innerHTML = txt; };
-    const pret = (v) => { $('#mj-inst', box).disabled = !v; if (v) etat(`✅ Version <b>${esc(v.version)}</b> prête à installer${v.sha ? ' (empreinte SHA-256 vérifiée)' : ''}. Cliquez sur « Installer et redémarrer ».`); };
+    const msg = e => esc(String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    let prete = null;
+    const pret = (v) => {
+      prete = v; $('#mj-inst', box).disabled = !v; if (!v) return;
+      etat(v.plusRecente
+        ? `✅ Version <b>${esc(v.version)}</b> prête à installer${v.sha ? ' (empreinte SHA-256 vérifiée)' : ' <span class="note">(pas de fichier .sha256 à côté du zip : empreinte non vérifiée)</span>'}. Cliquez sur « Installer et redémarrer ».`
+        : `⚠ Le zip contient la version <b>${esc(v.version)}</b>, qui n'est <b>pas plus récente</b> que la version installée. L'installer quand même la remplacera (retour possible avec « Revenir à la version précédente »).`);
+    };
     api.majEtat().then(e => etat(`Version installée : <b>${esc(e.actuelle)}</b> (Electron ${esc(e.electron)})${e.precedente ? ' · version précédente conservée : ' + esc(e.precedente) : ''}${e.prete ? ' · <b>' + esc(e.prete) + ' prête à installer</b>' : ''}${!e.installable ? '<br><span class="note">Installation possible uniquement depuis l\'application Windows.</span>' : ''}`));
     $('#mj-choisir', box).addEventListener('click', async () => { const d = await api.majDossier(); if (d) { $('#mj-dir', box).value = d; $('input[value=dossier]', box).checked = true; sync(); } });
     $('#mj-check', box).addEventListener('click', async () => {
@@ -194,16 +207,21 @@ const Config = {
         $('#mj-dl', box).disabled = !r.nouvelle;
       } catch (e) { etat('⚠ ' + esc(e.message)); }
     });
-    api.on('maj-progress', p => { const b = $('#mj-prog', box); if (!b) return; b.hidden = false; $('div', b).style.width = (p.t ? Math.round(p.d / p.t * 100) : 50) + '%'; });
-    $('#mj-dl', box).addEventListener('click', async () => { try { etat('Téléchargement…'); pret(await api.majTelecharger()); } catch (e) { etat('⚠ ' + esc(e.message)); } });
-    $('#mj-zip', box).addEventListener('click', async () => { try { const r = await api.majFichier(); if (r) pret(r); } catch (e) { etat('⚠ ' + esc(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))); } });
+    // un seul écouteur de progression pour toute la session (l'onglet peut être ouvert plusieurs fois)
+    Config.progMaj = p => { const b = $('#mj-prog'); if (!b) return; b.hidden = false; $('div', b).style.width = (p.t ? Math.round(p.d / p.t * 100) : 50) + '%'; };
+    if (!Config.ecouteProg) { Config.ecouteProg = true; api.on('maj-progress', p => Config.progMaj && Config.progMaj(p)); }
+    $('#mj-dl', box).addEventListener('click', async () => { try { etat('Téléchargement…'); pret(await api.majTelecharger()); } catch (e) { etat('⚠ ' + msg(e)); } });
+    $('#mj-zip', box).addEventListener('click', async () => { try { etat('Lecture et contrôle du zip…'); const r = await api.majFichier(); if (r) pret(r); else etat('Aucun fichier choisi.'); } catch (e) { etat('⚠ ' + msg(e)); } });
     $('#mj-inst', box).addEventListener('click', async () => {
-      if (Doc.modifie && !await App.confirmerPerte('L\'application va redémarrer.')) return;
-      const r = await api.majInstaller(); if (!r.ok) etat('⚠ ' + esc(r.msg));
+      // confirmations natives : la configuration est déjà une fenêtre modale (une seconde la remplacerait)
+      if (prete && !prete.plusRecente && !confirm(`La version ${prete.version} n'est pas plus récente que la version installée. L'installer quand même ?`)) return;
+      if (!await Config.planAvantRedemarrage()) return;
+      try { const r = await api.majInstaller(); if (!r.ok) etat('⚠ ' + esc(r.msg)); else etat('Installation… l\'application va redémarrer.'); } catch (e) { etat('⚠ ' + msg(e)); }
     });
     $('#mj-retour', box).addEventListener('click', async () => {
-      if (!confirm('Revenir à la version précédente (redémarrage) ?')) return;
-      const r = await api.majRetour(); if (!r.ok) etat('⚠ ' + esc(r.msg));
+      if (!confirm('Revenir à la version précédente ? L\'application va redémarrer.')) return;
+      if (!await Config.planAvantRedemarrage()) return;
+      try { const r = await api.majRetour(); if (!r.ok) etat('⚠ ' + esc(r.msg)); } catch (e) { etat('⚠ ' + msg(e)); }
     });
   }
 };

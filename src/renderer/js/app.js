@@ -9,6 +9,8 @@ const App = {
     if (typeof Vues !== 'undefined') { Vues.init(); ZPlan.init(); }
     if (typeof ZModele !== 'undefined') await ZModele.initialiser();
     if (typeof ZPoints !== 'undefined') { ZPoints.init(); await ZPoints.initialiser(); }
+    if (typeof ZSouris !== 'undefined') ZSouris.init();
+    if (typeof ZAide !== 'undefined') ZAide.init();
     Outils.suggestionsCouleurs();
     Outils.chargerRatios();
     Doc.on(ev => {
@@ -175,7 +177,7 @@ const App = {
     if (k === 'Home') { Outils.ordre('haut'); return; }
     if (k === 'End') { Outils.ordre('bas'); return; }
     if (ctrl) return;
-    const raccourcis = { s: 'select', n: 'noeuds', r: 'rect', c: 'cercle', e: 'ellipse', b: 'bezier', t: 'texte', m: 'mini', h: 'main', p: 'crayon', g: 'pot', x: 'gomme', F1: 'select', F2: 'noeuds' };
+    const raccourcis = { s: 'select', n: 'noeuds', r: 'rect', c: 'cercle', e: 'ellipse', b: 'bezier', t: 'texte', m: 'mini', h: 'main', p: 'crayon', g: 'pot', x: 'gomme', F2: 'noeuds' };
     if (raccourcis[k] || raccourcis[k.toLowerCase()]) { Outils.choisir(raccourcis[k] || raccourcis[k.toLowerCase()]); return; }
     if (k === '5') View.ajuster();
     else if (k === '1') View.zoomA(1 / View.z);

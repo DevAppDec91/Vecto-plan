@@ -530,6 +530,89 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   const lv = await E(() => ({ t: ZPlan.textesLegende().map(o => o.style.fill + '|' + o.police + '|' + Math.round(o.taille / MM * 10) / 10), cfg: Doc.cfg.modele.legende.style, rendu: getComputedStyle(document.querySelector(`#calques [data-id="${ZPlan.textesLegende()[0].id}"]`)).fill }));
   ok(lv.t.length === 10 && lv.t.every(x => x === '#c00000|Georgia|4') && lv.cfg.fill === '#c00000' && lv.cfg.police === 'Georgia' && lv.rendu === 'rgb(192, 0, 0)', 'légende VLT : libellés en rouge, Georgia 4 mm, retenu pour les prochains plans');
   await shot('z23_legende_vlt');
+
+  // ---------------------------------------------------------------- souris : menu contextuel, Alt+clic, Ctrl+clic, duplication
+  await win.click('[data-outil=select]');
+  const pEq = await E(id => { const o = Doc.objet(id); return [o.x + o.w / 2, o.y + o.h / 2]; }, eq.id);
+  { const q = await ecran(pEq[0], pEq[1]); await win.mouse.click(q[0], q[1], { button: 'right' }); }
+  await win.waitForSelector('.menu-ctx');
+  const mc = await win.$$eval('.menu-ctx button', b => b.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+  ok(mc.some(t => /Fiche de l'équipement/.test(t)) && mc.some(t => /Dupliquer\s*Ctrl\+D/.test(t)) && mc.some(t => /Supprimer\s*Suppr/.test(t)) && mc.some(t => /Premier plan\s*Origine/.test(t)) && mc.filter(t => /^\S+\s*[A-Z]$/.test(t)).length >= 10,
+    'clic droit sur un équipement : menu avec ses actions et leurs raccourcis, outils avec leur lettre');
+  const nbSym = await E(() => ZPlan.symboles().length);
+  await win.click('.menu-ctx button:has-text("Dupliquer")');
+  const dupl = await E(() => { const L = ZPlan.symboles(); const o = L[L.length - 1]; return { n: L.length, nom: o.nom, num: o.sym.numero, symId: o.sym.symId, nums: L.map(x => x.sym.numero) }; });
+  ok(dupl.n === nbSym + 1 && new Set(dupl.nums).size === dupl.nums.length && !dupl.symId && dupl.nom === 'BG-' + String(dupl.num).padStart(2, '0'), `équipement dupliqué : numéro suivant (${dupl.nom}), pas de doublon dans la base`);
+  await win.keyboard.press('Control+z');
+  ok(await E(() => ZPlan.symboles().length) === nbSym, 'duplication annulée en une fois (Ctrl+Z)');
+  // clic droit sur le vide
+  await E(() => Outils.vider());
+  { const q = await ecran(30, 560); await win.mouse.click(q[0], q[1], { button: 'right' }); }
+  await win.waitForSelector('.menu-ctx');
+  ok(await win.$$eval('.menu-ctx button', b => b.some(x => /Toute la page\s*5/.test(x.textContent)) && b.some(x => /Annuler\s*Ctrl\+Z/.test(x.textContent))), 'clic droit sur le vide : annuler, zooms, outils');
+  await win.keyboard.press('Escape');
+  ok(!(await win.$('.menu-ctx')), 'Échap ferme le menu contextuel');
+  // Alt+clic : objet du dessous ; Ctrl+clic : ajouter
+  // deux rectangles remplis superposés dans le calque Annotations (créé au besoin)
+  const rg1 = await E(() => {
+    let c = Doc.d.calques.find(k => k.nom === 'Locaux');
+    let b;
+    Doc.tx('test', () => { Doc.ajouter({ type: 'rect', calque: c.id, x: 700, y: 480, w: 60, h: 40, rot: 0, style: { fill: '#ddd', stroke: '#000', sw: 1 } }, { nommer: false }); b = Doc.ajouter({ type: 'rect', calque: c.id, x: 710, y: 490, w: 60, h: 40, rot: 0, style: { fill: '#aaa', stroke: '#000', sw: 1 } }, { nommer: false }); });
+    return { id: b.id, x: 730, y: 505 };
+  });
+  const sous = await E(p => { const L = []; for (const c of [...Doc.d.calques].reverse()) for (const o of Doc.d.objets.filter(x => x.calque === c.id).reverse()) if (c.visible !== false && !c.verrou && View.touche(o, p.x, p.y, 5 / View.z)) L.push(o.id); return L; }, rg1);
+  { const q = await ecran(rg1.x, rg1.y); await win.mouse.click(q[0], q[1]); await win.waitForTimeout(500); await win.keyboard.down('Alt'); await win.mouse.click(q[0], q[1]); await win.keyboard.up('Alt'); }
+  ok(sous.length >= 2 && await E(id => Outils.sel.size === 1 && !Outils.sel.has(id), rg1.id) && await E(L => Outils.sel.has(L[1]), sous), 'Alt+clic : sélection de l\'objet situé sous le point (' + sous.length + ' objets empilés)');
+  await E(id => Outils.selectionner([id]), rg1.id);
+  { const o = await E(() => { const x = Doc.d.objets.find(o => o.nom === 'F1-1'); return [x.x, x.y]; }); const q = await ecran(o[0], o[1]); await win.waitForTimeout(500); await win.keyboard.down('Control'); await win.mouse.click(q[0], q[1]); await win.keyboard.up('Control'); }
+  ok(await E(() => Outils.sel.size === 2), 'Ctrl+clic : objet ajouté à la sélection');
+  await E(() => Outils.vider());
+  // ---------------------------------------------------------------- aide : F1, lecteur intégré, .chm
+  await win.keyboard.press('F1');
+  await win.waitForSelector('#ah-page');
+  await win.waitForFunction(() => { const f = document.querySelector('#ah-page'); return f && f.contentDocument && f.contentDocument.querySelector('h1'); }, null, { timeout: 15000 });
+  const h1 = await win.$eval('#ah-page', f => [f.contentDocument.querySelector('h1').textContent, f.contentDocument.querySelectorAll('img').length, [...f.contentDocument.images].every(i => i.complete && i.naturalWidth > 0)]);
+  ok(/Outils de dessin/.test(h1[0]) && h1[2], 'F1 (outil Sélection) : aide intégrée ouverte à la page « ' + h1[0] + ' » (images chargées)');
+  await win.click('.aide-lecteur nav a[data-p=tuto-mise-a-jour]');
+  await win.waitForFunction(() => /Mettre à jour par fichier zip/.test(document.querySelector('#ah-page').contentDocument.title || ''), null, { timeout: 10000 });
+  ok(await win.$$eval('.aide-lecteur nav a', a => a.length) === 20, 'sommaire de l\'aide : 14 rubriques et 6 tutoriels');
+  await shot('z25_aide');
+  await win.click('#modale footer [data-r=ok]');
+  const chm = await E(async () => { const r = await fetch('aide/VectoPlans.chm'); const b = new Uint8Array(await r.arrayBuffer()); return String.fromCharCode(...b.slice(0, 4)) + ':' + b.length; });
+  ok(/^ITSF:\d{5,}/.test(chm), 'fichier d\'aide Windows VectoPlans.chm intégré à l\'application (' + chm + ')');
+  // ---------------------------------------------------------------- mise à jour par fichier zip (contrôles et messages)
+  const fauxZip = (nom, version, shaFaux) => {
+    const data = Buffer.from(JSON.stringify({ name: 'vecto-plans', version, vecto: { electron: require('../package.json').vecto.electron } }));
+    const str = Buffer.from(JSON.stringify({ files: { 'package.json': { size: data.length, offset: '0' } } }));
+    const pad = Math.ceil(str.length / 4) * 4, hp = Buffer.alloc(8 + pad); hp.writeUInt32LE(4 + pad, 0); hp.writeUInt32LE(str.length, 4); str.copy(hp, 8);
+    const head = Buffer.alloc(8); head.writeUInt32LE(4, 0); head.writeUInt32LE(hp.length, 4);
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'vecto-zip-')); fs.mkdirSync(path.join(d, 'Vecto_Plans', 'resources'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar'), Buffer.concat([head, hp, data]));
+    const z = path.join(RES, nom); require('child_process').execFileSync('zip', ['-q', '-r', z, 'Vecto_Plans'], { cwd: d });
+    const h = require('crypto').createHash('sha256').update(fs.readFileSync(z)).digest('hex');
+    fs.writeFileSync(z + '.sha256', (shaFaux ? 'f'.repeat(64) : h) + '  ' + nom + '\n');
+    return z;
+  };
+  const actuelle = await E(() => App.version);
+  await E(() => { Doc.modifie = false; Config.ouvrir('maj'); });
+  await win.waitForSelector('#mj-zip');
+  await mockOpen(fauxZip(`Vecto_Plans-${actuelle}-mise-a-jour.zip`, actuelle));
+  await win.click('#mj-zip');
+  await win.waitForSelector('#mj-etat:has-text("pas plus récente")');
+  ok(true, 'zip de la même version : signalé « pas plus récente »');
+  await mockOpen(fauxZip('Vecto_Plans-9.9.9-mise-a-jour.zip', '9.9.9', true));
+  await win.click('#mj-zip');
+  await win.waitForSelector('#mj-etat:has-text("SHA-256")');
+  ok(/empreinte SHA-256 différente/.test(await win.textContent('#mj-etat')), 'zip modifié (.sha256 différent) : refusé');
+  await mockOpen(fauxZip('Vecto_Plans-9.9.9-mise-a-jour.zip', '9.9.9'));
+  await win.click('#mj-zip');
+  await win.waitForSelector('#mj-etat:has-text("prête à installer")');
+  ok(/9\.9\.9/.test(await win.textContent('#mj-etat')) && /SHA-256 vérifiée/.test(await win.textContent('#mj-etat')) && !(await win.$eval('#mj-inst', b => b.disabled)), 'zip plus récent : contrôlé (SHA-256), prêt à installer');
+  await win.click('#mj-inst');
+  await win.waitForSelector('#mj-etat:has-text("Windows")');
+  ok(true, 'installation hors Windows : refusée avec un message clair (testée en vrai sur la CI Windows)');
+  await shot('z26_maj_zip');
+  await win.click('#modale footer button:first-child');
   await win.click('[data-outil=select]');
   await E(() => { Doc.modifie = false; });
 

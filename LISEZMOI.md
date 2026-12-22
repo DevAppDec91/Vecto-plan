@@ -1,6 +1,14 @@
-# Vecto Plans 2.5.3
+# Vecto Plans 2.6.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.6.0 : aide complète (.chm) et tutoriels, menu contextuel, audit, mise à jour par zip vérifiée
+
+- **Aide** : fichier d'aide Windows **VectoPlans.chm** (touche **F1**, ouvert à la page de l'outil en cours ; sommaire, index, recherche plein texte) et la même aide dans l'application (bouton **❓ Aide**) : 14 rubriques et **6 tutoriels** illustrés (vectoriser un plan, points de mesure, équipements, zones hachurées, export d'une partie, mise à jour par zip).
+- **Clic droit : menu contextuel** avec les actions de l'objet cliqué (ou du plan) et leurs raccourcis, et tous les outils avec leur lettre (aussi touche Menu ou Maj+F10).
+- **Clic gauche** : Alt+clic sélectionne l'objet du dessous, Ctrl+clic ajoute / retire de la sélection, double-clic sur un pictogramme ouvre ses propriétés.
+- **Audit du code** (voir `AUDIT.md`) : un équipement ou un point dupliqué reçoit le numéro suivant (plus de doublon dans la base), mise à jour par zip plus sûre (version non plus récente signalée, plan proposé à l'enregistrement avant le redémarrage, messages clairs), F1 = aide.
+- **Mise à jour par zip vérifiée** à chaque version par un test de bout en bout sous Windows : installation réelle d'un zip avec l'application, relance, version précédente conservée.
 
 ## 2.5.3 : rotation libre des équipements posés
 

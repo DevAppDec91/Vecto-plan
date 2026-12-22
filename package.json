@@ -1,7 +1,7 @@
 {
   "name": "vecto-plans",
   "productName": "Vecto Plans",
-  "version": "2.5.3",
+  "version": "2.6.0",
   "description": "Vectorisation et annotation de plans de locaux, zonage radioprotection (base partagée avec PDF Room Vectorizer V6.9) : tableau, fiches Word, Excel, pièces, équipements",
   "main": "src/main/main.js",
   "author": {
@@ -11,9 +11,10 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node test/test_geom.js && node test/test_svg.js && node test/test_maj.js && node test/test_installation_windows.js && node test/test_zonage_db.js && node test/test_zonage_excel.js && node test/test_plan_zonage.js && node test/test_redressement.js",
+    "test": "node test/test_geom.js && node test/test_svg.js && node test/test_maj.js && node test/test_installation_windows.js && node test/test_zonage_db.js && node test/test_zonage_excel.js && node test/test_plan_zonage.js && node test/test_redressement.js && node test/test_aide.js",
     "test:ui": "xvfb-run -a node test/ui_smoke.js && xvfb-run -a node test/ui_zonage.js",
     "lint": "eslint .",
+    "aide": "node tools/build_aide.js",
     "build:win": "electron-builder --win dir --x64 --publish never"
   },
   "dependencies": {

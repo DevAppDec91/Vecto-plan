@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   openPdf: inv('pdf:open'), openSvg: inv('svg:open'), saveSvg: inv('svg:save'), saveCsv: inv('csv:save'), openImage: inv('image:open'),
   majEtat: inv('maj:etat'), majCheck: inv('maj:check'), majDossier: inv('maj:dossier'), majTelecharger: inv('maj:telecharger'),
   z: (methode, ...a) => ipcRenderer.invoke('zonage:call', methode, ...a),
+  aide: inv('aide:ouvrir'),
   majFichier: inv('maj:fichier'), majInstaller: inv('maj:installer'), majRetour: inv('maj:retour'),
   on: (ch, fn) => { if (!['maj-progress', 'maj-dispo', 'fermeture-demandee', 'zonage-change'].includes(ch)) return; ipcRenderer.on(ch, (e, p) => fn(p)); }
 });

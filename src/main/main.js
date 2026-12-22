@@ -64,7 +64,7 @@ function log(msg) {
 /* ---------- Protocole app:// ---------- */
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 function inside(base, p) { const r = path.relative(base, p); return r && !r.startsWith('..') && !path.isAbsolute(r); }
-const MIME = { '.gz': 'application/gzip', '.traineddata': 'application/octet-stream', '.json': 'application/json', '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.icc': 'application/octet-stream', '.ttf': 'font/ttf' };
+const MIME = { '.gz': 'application/gzip', '.traineddata': 'application/octet-stream', '.json': 'application/json', '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.chm': 'application/octet-stream', '.pfb': 'application/octet-stream', '.bcmap': 'application/octet-stream', '.icc': 'application/octet-stream', '.ttf': 'font/ttf' };
 async function serve(f) {
   const r = await net.fetch(pathToFileURL(f).toString());
   const type = MIME[path.extname(f).toLowerCase()];
@@ -154,7 +154,26 @@ h('config:import', async () => {
   return c;
 });
 h('app:info', () => ({ version: app.getVersion(), electron: process.versions.electron, dataDir: DATA_DIR, packaged: app.isPackaged, log: LOG.slice(-80) }));
-h('app:pret', () => { try { fs.writeFileSync(MARQUEUR, app.getVersion() + ' ' + new Date().toISOString()); } catch (e) {} return true; });
+h('app:pret', () => {
+  try { fs.writeFileSync(MARQUEUR, app.getVersion() + ' ' + new Date().toISOString()); } catch (e) {}
+  if (process.env.VECTO_TEST_MAJ_ZIP && !testMajFait) { testMajFait = true; setTimeout(testMaj, 1500); }
+  return true;
+});
+/* test de bout en bout de la mise à jour par zip (CI Windows uniquement, variable VECTO_TEST_MAJ_ZIP) : même chemin que
+   « Installer depuis un fichier .zip » puis « Installer et redémarrer », sans boîte de dialogue */
+let testMajFait = false;
+async function testMaj() {
+  try {
+    const f = process.env.VECTO_TEST_MAJ_ZIP;
+    let sha = null; try { const m = /([0-9a-f]{64})/i.exec(fs.readFileSync(f + '.sha256', 'utf8')); sha = m ? m[1] : null; } catch (e) {}
+    const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR });
+    log(`Test mise à jour : zip ${path.basename(f)} → version ${r.version}${sha ? ' (SHA-256 vérifié)' : ''}${r.plusRecente ? '' : ' (pas plus récente : rien à faire)'}.`);
+    if (!r.plusRecente) return;
+    majPrete = r;
+    const res = lancerScript({ newAsar: r.file });
+    log('Test mise à jour : installation ' + (res.ok ? 'lancée' : 'refusée : ' + res.msg));
+  } catch (e) { log('Test mise à jour : erreur ' + e.message); }
+}
 h('app:quitter', () => { fermetureConfirmee = true; app.quit(); });
 h('app:openDataDir', () => shell.openPath(DATA_DIR));
 h('app:shortcut', () => {
@@ -213,6 +232,26 @@ h('image:open', async () => {
   const ext = path.extname(f).slice(1).toLowerCase();
   const mime = ext === 'svg' ? 'image/svg+xml' : ext === 'jpg' ? 'image/jpeg' : 'image/' + ext;
   return { nom: path.basename(f, path.extname(f)), dataUrl: 'data:' + mime + ';base64,' + fs.readFileSync(f).toString('base64') };
+});
+
+/* ---------- Aide (fichier .chm de Windows) ---------- */
+/* Le .chm est dans app.asar (il suit donc les mises à jour par zip) ; Windows ne sait pas le lire là ni depuis un partage réseau :
+   il est copié dans le profil local de l'utilisateur, puis ouvert par hh.exe à la page demandée. */
+h('aide:ouvrir', async (sujet) => {
+  const page = /^[a-z0-9_-]{1,40}$/.test(String(sujet || '')) ? sujet : 'index';
+  if (process.platform !== 'win32') return { ok: false, msg: 'aide .chm : Windows uniquement' };
+  const src = path.join(UI, 'aide', 'VectoPlans.chm');
+  if (!fs.existsSync(src)) return { ok: false, msg: 'fichier d\'aide absent' };
+  const dir = path.join(app.getPath('userData'), 'aide'), dest = path.join(dir, 'VectoPlans.chm');
+  const buf = fs.readFileSync(src);
+  let copier = true;
+  try { copier = fs.statSync(dest).size !== buf.length || !fs.readFileSync(dest).equals(buf); } catch (e) { copier = true; }
+  if (copier) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dest, buf); }
+  const hh = path.join(process.env.SystemRoot || 'C:\\Windows', 'hh.exe');
+  if (fs.existsSync(hh)) require('child_process').spawn(hh, [dest + '::/' + page + '.html'], { detached: true, stdio: 'ignore' }).unref();
+  else await shell.openPath(dest);
+  log('Aide ouverte : ' + page);
+  return { ok: true, fichier: dest };
 });
 
 /* ---------- Zonage (base SQLite V6.9 partagée avec PDF Room Vectorizer) ---------- */

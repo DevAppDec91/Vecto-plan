@@ -85,7 +85,7 @@ async function prepare(zipPath, { current, electron, expectedSha, outDir }) {
 async function checkGithub(fetchFn, cache = {}) {
   const headers = { 'User-Agent': 'Vecto-Plans', Accept: 'application/vnd.github+json' };
   if (cache.etag) headers['If-None-Match'] = cache.etag;
-  const r = await fetchFn(`https://api.github.com/repos/${REPO}/releases?per_page=40`, { headers });
+  const r = await fetchFn(`https://api.github.com/repos/${REPO}/releases?per_page=100`, { headers });
   let L;
   if (r.status === 304 && cache.data) L = cache.data;   // inchangé : ne compte pas dans la limite de GitHub
   else {

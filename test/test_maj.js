@@ -36,6 +36,21 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
   await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '46.0.0', outDir: out }), /moteur Electron 45\.6\.0/); n++;
   const z2 = fauxZip('autre.zip', { name: 'spre-terrain', version: '9.0.0' });
   await assert.rejects(M.prepare(z2, { current: '1.0.0', outDir: out }), /n'est pas une mise à jour de Vecto Plans/); n++;
+  // zip de Windows PowerShell 5 (Compress-Archive) : séparateurs « \\ » dans les noms, méthode « stocké »
+  {
+    const zlib = require('zlib');
+    const asar = fauxAsar({ name: 'vecto-plans', version: '1.2.0' }), nom = Buffer.from('Vecto_Plans\\resources\\app.asar');
+    const crc = zlib.crc32(asar), lh = Buffer.alloc(30), ch = Buffer.alloc(46), fin = Buffer.alloc(22);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(asar.length, 18); lh.writeUInt32LE(asar.length, 22); lh.writeUInt16LE(nom.length, 26);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(asar.length, 20); ch.writeUInt32LE(asar.length, 24); ch.writeUInt16LE(nom.length, 28); ch.writeUInt32LE(0, 42);
+    const cdOff = 30 + nom.length + asar.length;
+    fin.writeUInt32LE(0x06054b50, 0); fin.writeUInt16LE(1, 8); fin.writeUInt16LE(1, 10); fin.writeUInt32LE(46 + nom.length, 12); fin.writeUInt32LE(cdOff, 16);
+    const zp = path.join(tmp, 'Vecto_Plans-1.2.0-mise-a-jour.zip'); fs.writeFileSync(zp, Buffer.concat([lh, nom, asar, ch, nom, fin]));
+    const rp = await M.prepare(zp, { current: '1.0.0', outDir: out });
+    ok(rp.version === '1.2.0' && rp.plusRecente, 'zip au format Windows (séparateurs \\, sans compression) accepté');
+    const rv = await M.prepare(zp, { current: '1.2.0', outDir: out });
+    ok(rv.plusRecente === false, 'même version : signalée « pas plus récente »');
+  }
   const z3 = fauxZip('Vecto_Plans-1.1.0-windows-x64.zip', { name: 'vecto-plans', version: '1.1.0' }, { complet: true });
   ok((await M.prepare(z3, { current: '1.0.0', outDir: out })).version === '1.1.0', 'le zip complet est aussi accepté (app.asar extrait)');
   fs.writeFileSync(path.join(tmp, 'pas_un_zip.zip'), 'xx');

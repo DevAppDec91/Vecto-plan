@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>Mise à jour — Aide de Vecto Plans</title><link rel="stylesheet" href="aide.css"></head>
+<body><div class="haut"><a href="index.html">Vecto Plans — Aide</a><span>version 2.6.0</span></div>
+<div class="page">
+<h1>Mise à jour</h1>
+<img src="img/mise-a-jour.jpg" alt="Onglet Mise à jour de la configuration">
+<p>⚙ Configuration → <b>⬆ Mise à jour</b>. Une mise à jour remplace uniquement <code>resources\app.asar</code> : le programme <code>Vecto_Plans.exe</code> n'est pas remplacé (pas de nouvelle alerte antivirus) et vos plans, votre configuration et la base ne sont pas touchés.</p>
+<h2>Trois façons de mettre à jour</h2>
+<ul>
+  <li><b>GitHub</b> : 🔍 Rechercher → ⤓ Télécharger → ⚡ Installer et redémarrer.</li>
+  <li><b>Dossier réseau</b> : choisissez le dossier qui contient les fichiers <code>Vecto_Plans-x.y.z-mise-a-jour.zip</code> (et leurs <code>.sha256</code>) ; la recherche y prend la version la plus récente.</li>
+  <li><b>📦 Installer depuis un fichier .zip</b> : choisissez le zip vous-même (tutoriel : <a href="tuto-mise-a-jour.html">Mettre à jour par zip</a>).</li>
+</ul>
+<h2>Contrôles avant installation</h2>
+<ul>
+  <li>le zip contient <code>resources/app.asar</code> (zip de mise à jour ou zip complet <code>-windows-x64.zip</code>) ;</li>
+  <li>c'est bien Vecto Plans, avec le même moteur Electron que celui installé (sinon : remplacer tout le dossier par le zip complet) ;</li>
+  <li>l'empreinte SHA-256 est vérifiée si le fichier <code>.sha256</code> est à côté du zip ;</li>
+  <li>une version qui n'est <b>pas plus récente</b> est signalée et demande confirmation.</li>
+</ul>
+<h2>Pendant et après l'installation</h2>
+<ol>
+  <li>Si le plan ouvert a des modifications, Vecto Plans propose de l'enregistrer.</li>
+  <li>L'application se ferme ; un petit script invisible attend sa fermeture, garde l'ancienne version (<code>app.asar.bak</code>), installe la nouvelle et relance Vecto Plans.</li>
+  <li>Si la nouvelle version ne démarre pas correctement dans les 2 minutes, l'ancienne est remise automatiquement.</li>
+  <li><b>↶ Revenir à la version précédente</b> réinstalle <code>app.asar.bak</code>.</li>
+</ol>
+<p class="note">Le dossier du programme doit être modifiable par l'utilisateur (sinon : copier <code>app.asar</code> à la main dans <code>resources</code>, application fermée).</p>
+</div>
+<div class="nav"><a href="configuration.html">← Configuration</a><a href="index.html">Sommaire</a><a href="depannage.html">Dépannage →</a></div>
+</body></html>
