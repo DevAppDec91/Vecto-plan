@@ -469,6 +469,31 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.waitForTimeout(300);
   const eq2 = await E(id => { const o = Doc.objet(id); return { nom: o.nom, lab: document.querySelector(`#calques [data-id="${id}"] text`).textContent, liste: [...document.querySelectorAll(`.ligne-objet[data-obj="${id}"] .nom-o`)].map(x => x.textContent).join() }; }, eq.id);
   ok(eq2.nom === 'BG-Entrée' && eq2.lab === 'BG-Entrée' && eq2.liste === 'BG-Entrée', 'changer l\'étiquette renomme l\'équipement dans son calque ' + JSON.stringify(eq2));
+  // ---------------------------------------------------------------- rotation libre d'un équipement posé
+  await win.click('#panneau [data-onglet=equip]');
+  await win.waitForSelector('.sym-carte[data-t=balise_gamma]');
+  await win.click('.sym-carte[data-t=balise_gamma]');
+  await E(() => Outils.vider());
+  const nbAvant = await E(() => ZPlan.symboles().length);
+  const ce = await E(id => { const o = Doc.objet(id); return [o.x + o.w / 2, o.y + o.h / 2]; }, eq.id);
+  { const q = await ecran(ce[0], ce[1]); await win.mouse.click(q[0], q[1]); }
+  ok(await E(() => ZPlan.symboles().length) === nbAvant && await E(id => Outils.sel.size === 1 && Outils.sel.has(id), eq.id), 'outil Équipement : clic sur un équipement posé = sélection (pas de nouvel équipement)');
+  await win.waitForSelector('#cz-rotn');
+  ok(!!(await win.$('#overlay .ov-rot')), 'poignée de rotation affichée sur l\'équipement sélectionné');
+  await win.fill('#cz-rotn', '37'); await win.press('#cz-rotn', 'Enter');
+  await win.waitForTimeout(200);
+  const r1 = await E(id => { const o = Doc.objet(id), t = document.querySelector(`#calques [data-id="${id}"] text`); return { rot: o.rot, tr: t.getAttribute('transform'), use: document.querySelector(`#calques [data-id="${id}"] use`).getAttribute('transform') }; }, eq.id);
+  ok(r1.rot === 37 && !r1.tr && /rotate\(37/.test(r1.use), 'rotation à 37° (angle libre) ; étiquette restée horizontale');
+  const h = await win.$eval('#overlay .ov-rot', c => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const cc = await ecran(ce[0], ce[1]);
+  await win.mouse.move(h[0], h[1]); await win.mouse.down();
+  await win.mouse.move(cc[0] + 60, cc[1] - 22, { steps: 8 }); await win.mouse.up();
+  const r2 = await E(id => Doc.objet(id).rot, eq.id);
+  ok(Math.abs(r2 - 37) > 5 && Math.abs(r2 % 15) > 0.01, 'poignée ronde : rotation libre à la souris (' + Math.round(r2 * 10) / 10 + '°)');
+  await win.keyboard.press('Control+z');
+  ok(await E(id => Doc.objet(id).rot, eq.id) === 37, 'annuler la rotation (Ctrl+Z)');
+  await shot('z24_rotation_equipement');
+  await win.click('[data-outil=select]');
   // ---------------------------------------------------------------- catalogue : nouvel équipement avec son image
   await win.click('#panneau [data-onglet=equip]');
   await win.waitForSelector('#pe-cat');

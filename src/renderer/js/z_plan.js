@@ -34,9 +34,10 @@ const ZPlan = {
           if (c) { const t = UI.svg('text', { x: c[0], y: c[1], class: 'etiquette-piece', 'font-size': o.piece.taille || 8 }, g); t.textContent = o.piece.libelle; }
         }
         if (o.sym) {
-          const fs = Math.max(3, o.h * 0.42), t = UI.svg('text', { x: o.x + o.w / 2, y: o.y + o.h + fs, class: 'etiquette-piece', 'font-size': fs, 'font-weight': 'bold' }, g);
+          // étiquette toujours horizontale, sous l'équipement même tourné
+          const fs = Math.max(3, o.h * 0.42), a = (o.rot || 0) * Math.PI / 180, hb = Math.abs(o.w * Math.sin(a)) + Math.abs(o.h * Math.cos(a));
+          const t = UI.svg('text', { x: o.x + o.w / 2, y: o.y + o.h / 2 + hb / 2 + fs, class: 'etiquette-piece', 'font-size': fs, 'font-weight': 'bold' }, g);
           t.textContent = ZPlan.etiquette(o);
-          if (o.rot) t.setAttribute('transform', `rotate(${o.rot} ${o.x + o.w / 2} ${o.y + o.h / 2})`);
         }
         g.dataset.id = o.id;
         e = g;
@@ -55,6 +56,7 @@ const ZPlan = {
         barre.insertAdjacentHTML('beforeend', `<label title="Grille de repérage (1 m réel, 5 m renforcé)"><input type="checkbox" id="cz-grille" ${ZPlan.grilleOn ? 'checked' : ''}> # Grille</label>`);
         $('#cz-grille', barre).addEventListener('change', e => ZPlan.grille(e.target.checked));
       }
+      if (Doc.d && ['select', 'symbole'].includes(this.outil)) ZPlan.barreRotation(barre);
       if (!['symbole', 'piece', 'mesure', 'hachure'].includes(this.outil)) return;
       const bar = $('#contexte'), h = ZPlan.contexteOutil();
       bar.insertAdjacentHTML('afterbegin', h);
@@ -72,7 +74,14 @@ const ZPlan = {
       if (outil === 'symbole') { Panneaux.onglet('equip'); ZPlan.panneauEquip(); }
       if (outil === 'piece') { Panneaux.onglet('pieces'); ZPlan.panneauPieces(); }
     };
-    Outils.down_symbole = (e, p) => this.placerSymbole(p[0], p[1]);
+    // outil Équipement : clic sur un équipement posé = le sélectionner (déplacer, tourner avec la poignée ronde) ; ailleurs = en poser un
+    Outils.down_symbole = (e, p) => {
+      const h = e.target.dataset && e.target.dataset.h, sel = Outils.objets().filter(o => Doc.modifiable(o));
+      if (h && sel.length) { Outils.debutTransfo(h, p, sel, e); return; }
+      const o = View.objetSous(p[0], p[1]);
+      if (o && o.sym) { if (!Outils.sel.has(o.id)) Outils.selectionner([o.id]); Outils.debutDeplacement(p, e); return; }
+      this.placerSymbole(p[0], p[1]);
+    };
     Outils.down_piece = (e, p) => this.creerPiece(e, p);
     Outils.down_mesure = (e, p) => this.clicMesure(p);
     Outils.down_hachure = (e, p) => this.zoneHachuree(e, p);
@@ -206,6 +215,29 @@ const ZPlan = {
       o.nom = nom && nom !== this.etiquette(o) ? nom : (auto ? o.sym.repere : o.nom);
     });
     Outils.changementSel();
+  },
+  /* rotation libre des équipements sélectionnés : curseur et angle exact (aperçu en direct, une seule annulation) */
+  barreRotation(bar) {
+    const L = Outils.objets().filter(o => o.sym && Doc.modifiable(o));
+    if (!L.length) return;
+    const a0 = Math.round((L[0].rot || 0) * 10) / 10;
+    bar.insertAdjacentHTML('beforeend', `<span class="sep"></span><span class="titre" title="Rotation libre de l'équipement (aussi : poignée ronde au-dessus de la sélection, Maj pour des pas de 15°)">⟳ Rotation</span>
+      <input id="cz-rot" type="range" min="-180" max="180" step="1" value="${a0}" style="width:140px"><input id="cz-rotn" type="number" min="-180" max="180" step="0.5" value="${a0}" style="width:64px">°
+      <button data-rot="-15" title="−15°">↺ 15°</button><button data-rot="15" title="+15°">↻ 15°</button><button data-rot="0" title="Remettre droit">0°</button>`);
+    const r = $('#cz-rot', bar), n = $('#cz-rotn', bar);
+    const depart = L.map(o => o.rot || 0);
+    const norm = a => { a = ((a % 360) + 360) % 360; return a > 180 ? a - 360 : a; };
+    const apercu = a => { L.forEach(o => { o.rot = a; View.dessiner(o); }); Outils.overlay(); };
+    const valider = a => {
+      a = Math.round(norm(a) * 100) / 100;
+      L.forEach((o, i) => { o.rot = depart[i]; });
+      Doc.tx('Rotation', () => L.forEach(o => { Doc.touch(o); o.rot = a; }));
+      Outils.contexte();
+    };
+    r.addEventListener('input', () => { n.value = r.value; apercu(+r.value); });
+    r.addEventListener('change', () => valider(+r.value));
+    n.addEventListener('change', () => valider(+n.value || 0));
+    $$('[data-rot]', bar).forEach(b => b.addEventListener('click', () => valider(+b.dataset.rot === 0 ? 0 : (L[0].rot || 0) + +b.dataset.rot)));
   },
   /* libellés de la légende VLT : couleur d'écriture, police, taille, gras (plan ouvert et prochains plans) */
   POLICES: ['sans-serif', 'Arial', 'Calibri', 'Segoe UI', 'Verdana', 'Tahoma', 'Times New Roman', 'Georgia', 'serif', 'Courier New'],

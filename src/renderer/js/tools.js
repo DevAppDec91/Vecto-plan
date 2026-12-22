@@ -815,7 +815,7 @@ const Outils = {
       const b = View.bboxDe(objs); if (!b) return;
       const [x0, y0] = View.versEcran(b.x, b.y), [x1, y1] = View.versEcran(b.x + b.w, b.y + b.h);
       UI.svg('rect', { class: 'ov-boite', x: x0 - 2, y: y0 - 2, width: x1 - x0 + 4, height: y1 - y0 + 4 }, ov);
-      if (objs.some(o => Doc.modifiable(o)) && this.outil === 'select') {
+      if (objs.some(o => Doc.modifiable(o)) && (this.outil === 'select' || (this.outil === 'symbole' && objs.every(o => o.sym)))) {
         const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, s = 5;
         const pts = { nw: [x0, y0], n: [mx, y0], ne: [x1, y0], e: [x1, my], se: [x1, y1], s: [mx, y1], sw: [x0, y1], w: [x0, my] };
         for (const k in pts) { if ((k === 'n' || k === 's') && x1 - x0 < 24) continue; if ((k === 'e' || k === 'w') && y1 - y0 < 24) continue; UI.svg('rect', { class: 'ov-poignee', 'data-h': k, x: pts[k][0] - s, y: pts[k][1] - s, width: 2 * s, height: 2 * s }, ov); }
