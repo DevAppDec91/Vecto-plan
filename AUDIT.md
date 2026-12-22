@@ -15,7 +15,8 @@ avec les tests automatiques (npm test, ui_smoke, ui_zonage, tests Windows de la 
 | 6 | Faible | Mise à jour : écouteur de progression ajouté à chaque ouverture de l'onglet ; messages d'erreur avec le préfixe technique « Error invoking remote method ». | Un seul écouteur ; messages nettoyés partout. |
 | 7 | Faible | Recherche GitHub limitée aux 40 dernières releases du dépôt (partagé avec d'autres applications). | 100 releases. |
 | 8 | Faible | **F1** sélectionnait l'outil Sélection au lieu d'ouvrir l'aide. | F1 = aide à la page de l'outil en cours. |
-| 9 | Faible | Erreur « RenderingCancelledException » dans la console quand la fenêtre d'import se fermait pendant l'aperçu. | Ignorée (annulation normale). |
+| 9 | Faible | Mise à jour : un zip choisi mais pas installé (même version, abandon) laissait une copie d'app.asar (≈ 45 Mo) dans le dossier de données. | Fichiers préparés et non installés supprimés au démarrage. |
+| 10 | Faible | Erreur « RenderingCancelledException » dans la console quand la fenêtre d'import se fermait pendant l'aperçu. | Ignorée (annulation normale). |
 
 ## Ergonomie ajoutée
 
