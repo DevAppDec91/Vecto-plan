@@ -25,7 +25,7 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   // ---- import d'un plan vectoriel
   await mockOpen(FX('plan_test.pdf'));
   await win.click('#v-import');
-  await win.waitForSelector('#i-page');
+  await win.waitForSelector('#i-mode');
   await win.waitForFunction(() => /segments vectoriels/.test(document.querySelector('#i-diag').textContent), null, { timeout: 20000 });
   ok(/plan vectoriel/.test(await win.textContent('#i-diag')), 'diagnostic du PDF : plan vectoriel');
   await shot('02_import_options');
@@ -225,7 +225,7 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   // ---- plan scanné : tracé de l'image
   await E(() => { Doc.modifie = false; });
   await mockOpen(FX('plan_scanne.pdf'));
-  await win.click('#b-import'); await win.waitForSelector('#i-page');
+  await win.click('#b-import'); await win.waitForSelector('#i-mode');
   await win.waitForFunction(() => /segments vectoriels/.test(document.querySelector('#i-diag').textContent), null, { timeout: 20000 });
   ok(/plan scanné/.test(await win.textContent('#i-diag')), 'diagnostic du PDF : plan scanné');
   await win.click('#modale footer [data-r=ok]');

@@ -65,7 +65,7 @@
       image: svg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#ede9fe" stroke="#7c3aed" stroke-width="3"/><path d="M20 8v24M8 20h24" stroke="#7c3aed" stroke-width="3"/></svg>') }
   ];
 
-  const IMPORT = {
+  const IMPORT = { multiPages: 'horiz',
     mode: 'auto',              // auto | vecteur | image
     echelle: 100,              // échelle du plan 1:N (sert aux tolérances exprimées en mètres réels)
     calquesAuto: true,         // ranger dans les calques selon les rôles

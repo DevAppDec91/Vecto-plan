@@ -135,37 +135,8 @@ const ZExport = {
     } catch (e) { UI.erreur(e); }
   },
 
-  /* vectorisation de plusieurs pages d'un PDF, un SVG (et un DXF) par page, sans ouvrir les plans */
-  async lot() {
-    let f;
-    try { f = await api.openPdf(); } catch (e) { UI.erreur(e); return; }
-    if (!f) return;
-    let pdf;
-    try { pdf = await ImportPdf.ouvrirDocument(new Uint8Array(f.data)); } catch (e) { UI.erreur(new Error('PDF illisible : ' + e.message)); return; }
-    const n = pdf.numPages;
-    let v = null, rapport = null;
-    const r = await UI.modale({ titre: '📚 Vectoriser plusieurs pages', petite: true, html: `
-      <p><b>${esc(f.nom)}</b> — ${n} page(s). Chaque page est vectorisée avec les réglages d'import (calques, fermeture des portes, allègement) et enregistrée dans un dossier.</p>
-      <div class="champ"><span>Pages</span><input id="lo-p" value="1-${n}" placeholder="ex. 1-3,5"></div>
-      <div class="champ"><span></span><label><input id="lo-svg" type="checkbox" checked> SVG (type Inkscape)</label></div>
-      <div class="champ"><span></span><label><input id="lo-dxf" type="checkbox" checked> DXF (mm réels)</label></div>
-      <div class="champ"><span>Échelle</span><span>1 : <input id="lo-e" type="number" min="1" value="${Doc.cfg.import.echelle || 100}"></span></div>
-      <div id="lo-prog" hidden><div class="progres"><div></div></div><p class="note" id="lo-et"></p></div>`,
-    boutons: [{ id: 'non', texte: 'Annuler' }, { id: 'ok', texte: 'Choisir le dossier et lancer', primaire: true, avant: async m => {
-      const pages = this.pages($('#lo-p', m).value, n);
-      if (!pages.length) { UI.toast('Pages invalides.', 'erreur'); return false; }
-      v = { pages, svg: $('#lo-svg', m).checked, dxf: $('#lo-dxf', m).checked, echelle: +$('#lo-e', m).value || 100 };
-      if (!v.svg && !v.dxf) { UI.toast('Choisissez au moins un format.', 'erreur'); return false; }
-      const dossier = await ZB.call('choisirDossier', 'Dossier des plans vectorisés'); if (!dossier) return false;
-      m.querySelectorAll('footer button').forEach(b => { b.disabled = true; }); $('#lo-prog', m).hidden = false;
-      try { rapport = await this.executerLot(pdf, f, v, dossier, (pc, t) => { $('.progres > div', m).style.width = pc + '%'; $('#lo-et', m).textContent = t; }); rapport.dossier = dossier; }
-      catch (e) { UI.erreur(e); m.querySelectorAll('footer button').forEach(b => { b.disabled = false; }); return false; }
-    } }] });
-    try { pdf.loadingTask.destroy(); } catch (e) { /* */ }
-    if (r !== 'ok' || !rapport) return;
-    const o = await UI.choix('📚 Lot terminé', `${rapport.fichiers.length} fichier(s) écrit(s) pour ${rapport.pages} page(s).${rapport.erreurs.length ? '<br>' + rapport.erreurs.map(esc).join('<br>') : ''}`, [{ id: 'non', texte: 'Fermer' }, { id: 'ouvrir', texte: '📂 Ouvrir le dossier', primaire: true }]);
-    if (o === 'ouvrir') ZB.run('ouvrirDossier', rapport.dossier);
-  },
+  /* vectorisation de plusieurs pages d'un PDF, un SVG (et un DXF) par page : fenêtre d'import, pages à cocher */
+  lot() { return ImportPdf.lancer(null, { multiPages: 'fichiers', toutCocher: true }); },
   pages(txt, n) {
     const out = new Set();
     for (const part of String(txt).split(/[,;\s]+/).filter(Boolean)) {
@@ -174,8 +145,8 @@ const ZExport = {
     }
     return [...out].sort((a, b) => a - b);
   },
-  async executerLot(pdf, f, v, dossier, prog) {
-    const opts = Object.assign({}, Doc.cfg.import, { echelle: v.echelle, fondPdf: false });
+  async executerLot(pdf, f, v, dossier, prog, reglages) {
+    const opts = Object.assign({}, Doc.cfg.import, reglages || {}, { echelle: v.echelle, fondPdf: false });
     const base = f.nom.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_');
     const fichiers = [], erreurs = [];
     // documents construits hors de l'écran : le plan ouvert et son historique sont mis de côté

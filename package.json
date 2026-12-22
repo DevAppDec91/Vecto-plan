@@ -1,7 +1,7 @@
 {
   "name": "vecto-plans",
   "productName": "Vecto Plans",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Vectorisation et annotation de plans de locaux, zonage radioprotection (base partagée avec PDF Room Vectorizer V6.9) : tableau, fiches Word, Excel, pièces, équipements",
   "main": "src/main/main.js",
   "author": {

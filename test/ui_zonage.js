@@ -98,7 +98,7 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.click('[data-vue=plan]');
   await mockOpen(FX('plan_test.pdf'));
   await win.click('#v-import');
-  await win.waitForSelector('#i-page');
+  await win.waitForSelector('#i-mode');
   await win.click('#modale footer [data-r=ok]');
   await win.waitForSelector('#modale header:has-text("Vectorisation terminée")', { timeout: 30000 });
   await win.click('#modale footer [data-r=ok]');
@@ -177,6 +177,46 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   for (let i = 0; i < 20 && !fs.existsSync(dxf); i++) await win.waitForTimeout(300);
   const dx = fs.readFileSync(dxf, 'utf8');
   ok(/AC1009/.test(dx) && /POLYLINE/.test(dx) && /Pieces/.test(dx), 'export DXF R12 (calques, polylignes)');
+
+  // ---------------------------------------------------------------- PDF multipage : pages à cocher
+  await E(() => { Doc.modifie = false; });
+  await mockOpen(FX('plan_multipage.pdf'));
+  await win.click('#b-import');
+  await win.waitForSelector('#i-pages .page-pdf');
+  ok(await win.$$eval('#i-pages .page-pdf', t => t.length) === 3, 'PDF de 3 pages : une vignette à cocher par page');
+  ok(await win.$$eval('#i-pages input:checked', t => t.map(c => c.dataset.p).join()) === '1', 'seule la page 1 cochée par défaut');
+  await win.check('#i-pages input[data-p="3"]');
+  ok(!(await win.$eval('#i-multi', e => e.hidden)) && /2 pages/.test(await win.textContent('#modale footer [data-r=ok]')), 'deux pages cochées : choix du résultat, bouton « Vectoriser 2 pages »');
+  await win.click('#i-pages .page-pdf[data-p="2"] canvas');
+  await win.waitForTimeout(300);
+  ok(await win.$eval('#i-pages .page-pdf[data-p="2"]', e => e.classList.contains('actif')) && !(await win.$eval('#i-pages input[data-p="2"]', c => c.checked)), 'clic sur une vignette : aperçu sans cocher');
+  await win.waitForTimeout(800);
+  await shot('z13_pages_a_cocher');
+  await win.selectOption('#i-disp', 'horiz');
+  await win.click('#modale footer [data-r=ok]');
+  await win.waitForSelector('#modale header:has-text("Plan ouvert"), #modale header:has-text("Vectorisation terminée")', { timeout: 60000 });
+  if (await win.$('#modale header:has-text("Plan ouvert")')) await win.click('#modale footer [data-r=nouveau]');
+  await win.waitForSelector('#modale header:has-text("Vectorisation terminée")', { timeout: 60000 });
+  ok(/page 1, page 3/.test(await win.textContent('#modale')), 'bilan : pages 1 et 3 assemblées');
+  await fermerModale();
+  const mp = await E(() => ({ w: Math.round(Doc.d.largeur), textes: Doc.d.objets.filter(o => o.type === 'text').map(o => o.texte).sort() }));
+  ok(mp.w > 842 * 2 && mp.textes.includes('Niveau 0') && mp.textes.includes('Niveau 2') && !mp.textes.includes('Niveau 1') && mp.textes.includes('Page 3'), 'pages 1 et 3 côte à côte dans un seul plan (sans la page 2) ' + JSON.stringify(mp));
+  await shot('z14_pages_assemblees');
+  // un fichier par page
+  const dossierLot = path.join(RES, 'lot'); fs.mkdirSync(dossierLot);
+  await app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = async (w, o) => ((o && o.properties || []).includes('openDirectory') ? { canceled: false, filePaths: [f.d] } : { canceled: false, filePaths: [f.p] }); }, { d: dossierLot, p: FX('plan_multipage.pdf') });
+  await E(() => { Doc.modifie = false; });
+  await win.click('#b-import');
+  await win.waitForSelector('#i-pages .page-pdf');
+  await win.click('#i-tout');
+  await win.uncheck('#i-pages input[data-p="1"]');
+  await win.selectOption('#i-disp', 'fichiers');
+  await win.check('#i-fdxf');
+  await win.click('#modale footer [data-r=ok]');
+  await win.waitForSelector('#modale header:has-text("Pages vectorisées")', { timeout: 60000 });
+  const lot = fs.readdirSync(dossierLot).sort();
+  ok(lot.join() === 'plan_multipage_page_002.dxf,plan_multipage_page_002.svg,plan_multipage_page_003.dxf,plan_multipage_page_003.svg', 'un SVG et un DXF par page cochée (pages 2 et 3) : ' + lot.join(', '));
+  await win.click('#modale footer [data-r=non]');
 
   // ---------------------------------------------------------------- correspondance, équipements, base
   await win.click('[data-vue=corresp]');

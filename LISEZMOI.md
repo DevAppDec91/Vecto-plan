@@ -1,6 +1,14 @@
-# Vecto Plans 2.0.1
+# Vecto Plans 2.1.0
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.1.0 : PDF multipage, pages à cocher
+
+À l'import d'un PDF de plusieurs pages, chaque page est présentée en **vignette avec une case à cocher** (page 1, page 2, page 3…). Cochez les pages à numériser (**Tout cocher** / **Aucune**) ; un clic sur une vignette affiche son aperçu sans changer la sélection. Quand plusieurs pages sont cochées, choisissez le résultat :
+- **Un seul plan : pages côte à côte** ou **l'une sous l'autre** — chaque page est repérée par un cadre et son numéro ;
+- **Un fichier par page dans un dossier** (SVG et/ou DXF), sans ouvrir les plans.
+
+Mise à jour depuis la 2.0.1 : le zip de mise à jour (`app.asar` seul) suffit, le programme `Vecto_Plans.exe` ne change pas.
 
 ## 2.0.1 : plus de mise en quarantaine Norton (« Unproven.Insight »)
 
@@ -51,7 +59,7 @@ Des onglets en haut de la fenêtre donnent accès aux nouvelles vues : 🗺 **Pl
   - **calques fichiers** (image, SVG, PDF, DXF superposés, opacité, position, échelle, rotation) ;
   - **export PDF** A4 à A0 avec cartouche, légendes, listing des équipements et liste des pièces ;
   - **export / import DXF** ;
-  - **vectorisation par lot** de plusieurs pages d'un PDF (un SVG et un DXF par page).
+  - **vectorisation par lot** de plusieurs pages d'un PDF (pages à cocher, un SVG et un DXF par page).
 
 ### 🔗 Correspondance
 - Association **automatique** des pièces du plan aux lignes du tableau (code du local, étiquette, description), ou **manuelle**.

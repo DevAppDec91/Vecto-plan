@@ -48,3 +48,17 @@ const { PDFDocument, rgb, StandardFonts, pushGraphicsState, popGraphicsState, mo
   fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'plan_scanne.pdf'), await doc.save());
   console.log('écrit plan_scanne.pdf');
 })();
+
+/* plan multipage : 3 pages (niveaux), chacune avec un rectangle de taille différente et son nom */
+(async () => {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  [['Niveau 0', 400], ['Niveau 1', 500], ['Niveau 2', 600]].forEach(([nom, L]) => {
+    const page = doc.addPage([842, 595]);
+    page.pushOperators(pushGraphicsState(), setLineWidth(1.5), setStrokingRgbColor(0, 0, 0),
+      moveTo(100, 100), lineTo(100 + L, 100), lineTo(100 + L, 450), lineTo(100, 450), closePath(), stroke(), popGraphicsState());
+    page.drawText(nom, { x: 200, y: 300, size: 14, font, color: rgb(0, 0, 0) });
+  });
+  fs.writeFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'plan_multipage.pdf'), await doc.save());
+  console.log('écrit plan_multipage.pdf');
+})();
