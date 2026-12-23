@@ -14,6 +14,19 @@ const crypto = require('crypto');
 
 const REPO = 'DevAppDec91/vecto-plan';   // dépôt du projet (releases plans-vX.Y.Z)
 const APP_NAME = 'vecto-plans';
+/* Clé publique de signature des mises à jour (Ed25519), la même que SPRE Terrain et APA Comptage. La clé privée n'est jamais
+   dans le dépôt : elle est conservée par le SPRE et fournie à GitHub Actions par le secret SPRE_SIGN_KEY. Le contenu signé
+   commence par le nom de l'application : une signature d'une autre application n'est jamais valable pour Vecto Plans. */
+const CLE_PUBLIQUE = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAMcWgGqI4VezBOLYIa77yb09IXnowcNKQTZjjI4HSUbk=
+-----END PUBLIC KEY-----`;
+/* contenu signé : nom de l'application, version et empreinte SHA-256 de app.asar */
+const signee = (version, asar) => Buffer.from(`${APP_NAME}\n${version}\n${crypto.createHash('sha256').update(asar).digest('hex')}`);
+function verifier(version, asar, sigB64, cle = CLE_PUBLIQUE) {
+  if (!sigB64) return false;
+  try { return crypto.verify(null, signee(version, asar), cle, Buffer.from(String(sigB64).trim(), 'base64')); } catch (e) { return false; }
+}
+function signer(version, asar, clePrivee) { return crypto.sign(null, signee(version, asar), clePrivee).toString('base64'); }
 const RE_ZIP = /^Vecto_Plans-(\d+\.\d+\.\d+)-mise-a-jour\.zip$/i;
 
 function cmpVer(a, b) {
@@ -61,7 +74,7 @@ function asarPackage(buf) {
 }
 
 /* Extrait et contrôle app.asar d'un zip (zip de mise à jour ou zip complet) */
-async function prepare(zipPath, { current, electron, expectedSha, outDir }) {
+async function prepare(zipPath, { current, electron, expectedSha, outDir, clePublique }) {
   const zbuf = await fsp.readFile(zipPath);
   if (expectedSha) {
     const h = crypto.createHash('sha256').update(zbuf).digest('hex');
@@ -73,6 +86,10 @@ async function prepare(zipPath, { current, electron, expectedSha, outDir }) {
   if (asar.length !== e.usize) throw new Error('app.asar tronqué');
   const pkg = asarPackage(asar);
   if (pkg.name !== APP_NAME) throw new Error(`ce fichier n'est pas une mise à jour de Vecto Plans (${pkg.name})`);
+  // signature du SPRE : resources/app.asar.sig dans le zip (écrite par tools/sign_asar.js lors de la compilation)
+  const es = zipEntries(zbuf).find(x => /(^|\/)resources\/app\.asar\.sig$/i.test(x.name));
+  const sig = es ? zipRead(zbuf, es).toString('utf8') : null;
+  if (!verifier(pkg.version, asar, sig, clePublique)) throw new Error(sig ? 'signature invalide : ce fichier ne provient pas du SPRE ou a été modifié' : 'mise à jour non signée : installation refusée');
   const need = pkg.vecto && pkg.vecto.electron;
   if (need && electron && need !== electron) throw new Error(`la version ${pkg.version} utilise le moteur Electron ${need} (installé : ${electron}) : télécharger le zip complet et remplacer tout le dossier`);
   await fsp.mkdir(outDir, { recursive: true });
@@ -198,4 +215,4 @@ function lanceur(script) {
     opts: { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true } };
 }
 
-module.exports = { cmpVer, zipEntries, zipRead, asarPackage, prepare, checkGithub, checkDir, fetchTo, shaOf, canWrite, installScript, lanceur, RE_ZIP, REPO };
+module.exports = { cmpVer, zipEntries, zipRead, asarPackage, prepare, checkGithub, checkDir, fetchTo, shaOf, canWrite, installScript, lanceur, RE_ZIP, REPO, CLE_PUBLIQUE, signer, verifier };

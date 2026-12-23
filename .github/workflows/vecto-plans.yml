@@ -57,6 +57,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/plans-v') && github.ref_name || inputs.release_tag }}
       GH_TOKEN: ${{ github.token }}
+      SIGN_KEY_PRESENT: ${{ secrets.SPRE_SIGN_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,6 +70,16 @@ jobs:
         run: node test/test_installation_windows.js
       - name: Compilation (electron-builder, dossier portable)
         run: npm run build:win
+      - name: Signature de app.asar (mise à jour intégrée, clé du SPRE)
+        if: env.SIGN_KEY_PRESENT == 'true'
+        env:
+          SPRE_SIGN_KEY: ${{ secrets.SPRE_SIGN_KEY }}
+        run: node tools/sign_asar.js dist/win-unpacked/resources/app.asar
+      - name: Release impossible sans signature
+        if: env.RELEASE_TAG != '' && env.SIGN_KEY_PRESENT != 'true'
+        run: |
+          echo "::error::Le secret SPRE_SIGN_KEY est absent : une release non signée serait refusée par la mise à jour intégrée."
+          exit 1
       - name: Assemblage du dossier Vecto_Plans
         shell: pwsh
         run: |
@@ -111,15 +122,18 @@ jobs:
           $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
           "$hash  $name" | Out-File -Encoding ascii "$name.sha256"
           "ZIP_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          # Zip de mise à jour : uniquement Vecto_Plans\resources\app.asar, pas de programme .exe
+          # Zip de mise à jour : uniquement Vecto_Plans\resources\app.asar (et sa signature app.asar.sig), pas de programme .exe
           $upd = "Vecto_Plans-$version-mise-a-jour.zip"
           New-Item -ItemType Directory -Force -Path maj/Vecto_Plans/resources | Out-Null
           Copy-Item package/Vecto_Plans/resources/app.asar maj/Vecto_Plans/resources/
+          if (Test-Path package/Vecto_Plans/resources/app.asar.sig) { Copy-Item package/Vecto_Plans/resources/app.asar.sig maj/Vecto_Plans/resources/ }
           Compress-Archive -Path maj/Vecto_Plans -DestinationPath $upd -CompressionLevel Optimal
           $h2 = (Get-FileHash $upd -Algorithm SHA256).Hash.ToLower()
           "$h2  $upd" | Out-File -Encoding ascii "$upd.sha256"
           "UPD_NAME=$upd" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Test de bout en bout de la mise à jour par zip (vraie application) et de l'aide .chm
+        env:
+          SPRE_SIGN_KEY: ${{ secrets.SPRE_SIGN_KEY }}
         run: node test/test_maj_e2e_windows.js package/Vecto_Plans ${{ env.UPD_NAME }}
       - uses: actions/upload-artifact@v4
         continue-on-error: true   # quota de stockage : les fichiers sont publiés dans la release
@@ -158,4 +172,4 @@ jobs:
 
             **Mise à jour d'une installation existante :** dans l'application, ⚙ Configuration → Mise à jour → « Installer depuis un fichier .zip… » avec **${{ env.UPD_NAME }}** (quelques Mo, sans programme .exe), ou « Rechercher une mise à jour » pour la télécharger depuis GitHub. Le programme `Vecto_Plans.exe` n'est pas remplacé, donc l'antivirus n'a pas de nouveau programme à analyser.
 
-            ⚠️ Version non signée : si Norton (« Unproven ») ou SmartScreen bloque le programme, excluez le dossier **avant** d'y télécharger le zip — voir LISEZMOI.md.
+            🔏 Mise à jour signée par le SPRE (`app.asar.sig`, vérifiée avant installation). Le programme n'a pas de signature Authenticode : si Norton (« Unproven ») ou SmartScreen bloque le programme, excluez le dossier **avant** d'y télécharger le zip — voir LISEZMOI.md.

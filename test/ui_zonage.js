@@ -13,7 +13,9 @@ let n = 0;
 const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.log('  ✓ ' + m); };
 
 (async () => {
-  const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_PATH || path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { VECTO_DATA_DIR: DATA }) });
+  // clé de signature de test (faux zips de mise à jour) : acceptée seulement par l'application non compilée
+  const CLE = require('crypto').generateKeyPairSync('ed25519');
+  const app = await electron.launch({ executablePath: require('electron'), args: [process.env.APP_PATH || path.join(__dirname, '..'), '--no-sandbox'], env: Object.assign({}, process.env, { VECTO_DATA_DIR: DATA, VECTO_TEST_CLE_PUBLIQUE: CLE.publicKey.export({ type: 'spki', format: 'pem' }) }) });
   const win = await app.firstWindow();
   win.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)); });
   win.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -581,14 +583,16 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   const chm = await E(async () => { const r = await fetch('aide/VectoPlans.chm'); const b = new Uint8Array(await r.arrayBuffer()); return String.fromCharCode(...b.slice(0, 4)) + ':' + b.length; });
   ok(/^ITSF:\d{5,}/.test(chm), 'fichier d\'aide Windows VectoPlans.chm intégré à l\'application (' + chm + ')');
   // ---------------------------------------------------------------- mise à jour par fichier zip (contrôles et messages)
-  const fauxZip = (nom, version, shaFaux) => {
+  const fauxZip = (nom, version, shaFaux, nonSigne) => {
     const data = Buffer.from(JSON.stringify({ name: 'vecto-plans', version, vecto: { electron: require('../package.json').vecto.electron } }));
     const str = Buffer.from(JSON.stringify({ files: { 'package.json': { size: data.length, offset: '0' } } }));
     const pad = Math.ceil(str.length / 4) * 4, hp = Buffer.alloc(8 + pad); hp.writeUInt32LE(4 + pad, 0); hp.writeUInt32LE(str.length, 4); str.copy(hp, 8);
     const head = Buffer.alloc(8); head.writeUInt32LE(4, 0); head.writeUInt32LE(hp.length, 4);
     const d = fs.mkdtempSync(path.join(os.tmpdir(), 'vecto-zip-')); fs.mkdirSync(path.join(d, 'Vecto_Plans', 'resources'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar'), Buffer.concat([head, hp, data]));
-    const z = path.join(RES, nom); require('child_process').execFileSync('zip', ['-q', '-r', z, 'Vecto_Plans'], { cwd: d });
+    const asar = Buffer.concat([head, hp, data]);
+    fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar'), asar);
+    if (!nonSigne) fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar.sig'), require('../src/main/updater').signer(version, asar, CLE.privateKey) + '\n');
+    const z = path.join(RES, nom); try { fs.unlinkSync(z); } catch (e) { /* nouveau */ } require('child_process').execFileSync('zip', ['-q', '-r', z, 'Vecto_Plans'], { cwd: d });
     const h = require('crypto').createHash('sha256').update(fs.readFileSync(z)).digest('hex');
     fs.writeFileSync(z + '.sha256', (shaFaux ? 'f'.repeat(64) : h) + '  ' + nom + '\n');
     return z;
@@ -600,6 +604,10 @@ const ok = (c, m) => { if (!c) throw new Error('ÉCHEC : ' + m); n++; console.lo
   await win.click('#mj-zip');
   await win.waitForSelector('#mj-etat:has-text("pas plus récente")');
   ok(true, 'zip de la même version : signalé « pas plus récente »');
+  await mockOpen(fauxZip('Vecto_Plans-9.9.8-mise-a-jour.zip', '9.9.8', false, true));
+  await win.click('#mj-zip');
+  await win.waitForSelector('#mj-etat:has-text("non signée")');
+  ok(true, 'zip non signé par le SPRE : refusé');
   await mockOpen(fauxZip('Vecto_Plans-9.9.9-mise-a-jour.zip', '9.9.9', true));
   await win.click('#mj-zip');
   await win.waitForSelector('#mj-etat:has-text("SHA-256")');

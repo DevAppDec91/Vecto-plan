@@ -1,6 +1,12 @@
-# Vecto Plans 2.6.0
+# Vecto Plans 2.6.1
 
 Application Electron portable pour Windows : vectorisation de plans de locaux au format PDF, dessin et annotation (formes, courbes de Bézier, textes, miniatures), calques prédéfinis avec nommage automatique, tableau récapitulatif, export en SVG type Inkscape — et, depuis la 2.0, **toutes les fonctions de PDF Room Vectorizer V6.9** : tableau de zonage radioprotection, fiches Word, classeurs Excel, pièces, équipements numérotés et base réseau partagée.
+
+## 2.6.1 : nouveau dépôt, mises à jour signées
+
+- Le projet a son propre dépôt : **https://github.com/DevAppDec91/vecto-plan** ; l'application y cherche désormais ses mises à jour (releases `plans-vX.Y.Z`).
+- **Mises à jour signées par le SPRE** (comme SPRE Terrain et APA Comptage) : `app.asar` est signé à la compilation (signature Ed25519 `app.asar.sig`, incluse dans les deux zips) ; l'application vérifie cette signature avant d'installer une mise à jour, par GitHub, dossier réseau ou fichier zip. Un zip non signé ou modifié est refusé.
+- Les postes en 2.6.0 ou avant cherchent encore leurs mises à jour dans l'ancien dépôt : installez-leur cette version avec **📦 Installer depuis un fichier .zip** (`Vecto_Plans-2.6.1-mise-a-jour.zip`) ; les suivantes viendront du nouveau dépôt.
 
 ## 2.6.0 : aide complète (.chm) et tutoriels, menu contextuel, audit, mise à jour par zip vérifiée
 

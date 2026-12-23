@@ -5,6 +5,8 @@ const { execFileSync } = require('child_process');
 const M = require('../src/main/updater');
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vecto-maj-'));
+/* clé de test (la clé du SPRE n'est jamais dans le dépôt) */
+const K = crypto.generateKeyPairSync('ed25519'), PUB = K.publicKey.export({ type: 'spki', format: 'pem' });
 
 /* app.asar minimal (format asar) contenant un package.json */
 function fauxAsar(pkg) {
@@ -15,9 +17,11 @@ function fauxAsar(pkg) {
   const head = Buffer.alloc(8); head.writeUInt32LE(4, 0); head.writeUInt32LE(hp.length, 4);
   return Buffer.concat([head, hp, data]);
 }
-function fauxZip(nom, pkg, { complet = false } = {}) {
+function fauxZip(nom, pkg, { complet = false, cle = K.privateKey, signe = true } = {}) {
   const d = path.join(tmp, 'z_' + Math.random().toString(36).slice(2)); fs.mkdirSync(path.join(d, 'Vecto_Plans', 'resources'), { recursive: true });
-  fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar'), fauxAsar(pkg));
+  const asar = fauxAsar(pkg);
+  fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar'), asar);
+  if (signe) fs.writeFileSync(path.join(d, 'Vecto_Plans', 'resources', 'app.asar.sig'), M.signer(pkg.version, asar, cle) + '\n');
   if (complet) fs.writeFileSync(path.join(d, 'Vecto_Plans', 'Vecto_Plans.exe'), 'MZ');
   const z = path.join(tmp, nom); execFileSync('zip', ['-q', '-r', z, 'Vecto_Plans'], { cwd: d });
   return z;
@@ -34,13 +38,13 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
   ok(M.asarPackage(fauxAsar({ name: 'vecto-plans', version: '2.0.0' })).version === '2.0.0', 'lecture du package.json dans app.asar');
   const out = path.join(tmp, 'maj');
   const z1 = fauxZip('Vecto_Plans-1.0.1-mise-a-jour.zip', { name: 'vecto-plans', version: '1.0.1', vecto: { electron: '45.6.0' } });
-  const r = await M.prepare(z1, { current: '1.0.0', electron: '45.6.0', expectedSha: sha(z1), outDir: out });
+  const r = await M.prepare(z1, { current: '1.0.0', electron: '45.6.0', expectedSha: sha(z1), outDir: out, clePublique: PUB });
   ok(r.version === '1.0.1' && r.plusRecente && fs.existsSync(r.file) && M.asarPackage(fs.readFileSync(r.file)).version === '1.0.1', 'zip de mise à jour : app.asar extrait et contrôlé');
   ok(!/\.asar$/.test(r.file), 'fichier préparé sans extension .asar');
-  await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '45.6.0', expectedSha: 'a'.repeat(64), outDir: out }), /SHA-256/); n++;
-  await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '46.0.0', outDir: out }), /moteur Electron 45\.6\.0/); n++;
+  await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '45.6.0', expectedSha: 'a'.repeat(64), outDir: out, clePublique: PUB }), /SHA-256/); n++;
+  await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '46.0.0', outDir: out, clePublique: PUB }), /moteur Electron 45\.6\.0/); n++;
   const z2 = fauxZip('autre.zip', { name: 'spre-terrain', version: '9.0.0' });
-  await assert.rejects(M.prepare(z2, { current: '1.0.0', outDir: out }), /n'est pas une mise à jour de Vecto Plans/); n++;
+  await assert.rejects(M.prepare(z2, { current: '1.0.0', outDir: out, clePublique: PUB }), /n'est pas une mise à jour de Vecto Plans/); n++;
   // zip de Windows PowerShell 5 (Compress-Archive) : séparateurs « \\ » dans les noms, méthode « stocké »
   {
     const zlib = require('zlib');
@@ -51,15 +55,23 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
     const cdOff = 30 + nom.length + asar.length;
     fin.writeUInt32LE(0x06054b50, 0); fin.writeUInt16LE(1, 8); fin.writeUInt16LE(1, 10); fin.writeUInt32LE(46 + nom.length, 12); fin.writeUInt32LE(cdOff, 16);
     const zp = path.join(tmp, 'Vecto_Plans-1.2.0-mise-a-jour.zip'); fs.writeFileSync(zp, Buffer.concat([lh, nom, asar, ch, nom, fin]));
-    const rp = await M.prepare(zp, { current: '1.0.0', outDir: out });
-    ok(rp.version === '1.2.0' && rp.plusRecente, 'zip au format Windows (séparateurs \\, sans compression) accepté');
-    const rv = await M.prepare(zp, { current: '1.2.0', outDir: out });
-    ok(rv.plusRecente === false, 'même version : signalée « pas plus récente »');
+    await assert.rejects(M.prepare(zp, { current: '1.0.0', outDir: out, clePublique: PUB }), /non signée/); n++;   // lu (séparateurs \\, stocké), mais sans signature
+    const zs = fauxZip('Vecto_Plans-1.2.0-signe.zip', { name: 'vecto-plans', version: '1.2.0' });
+    ok((await M.prepare(zs, { current: '1.2.0', outDir: out, clePublique: PUB })).plusRecente === false, 'même version : signalée « pas plus récente »');
+  }
+  // signature du SPRE
+  await assert.rejects(M.prepare(fauxZip('ns.zip', { name: 'vecto-plans', version: '1.3.0' }, { signe: false }), { current: '1.0.0', outDir: out, clePublique: PUB }), /non signée/); n++;
+  await assert.rejects(M.prepare(fauxZip('mk.zip', { name: 'vecto-plans', version: '1.3.0' }, { cle: crypto.generateKeyPairSync('ed25519').privateKey }), { current: '1.0.0', outDir: out, clePublique: PUB }), /signature invalide/); n++;
+  await assert.rejects(M.prepare(z1, { current: '1.0.0', electron: '45.6.0', outDir: out }), /signature invalide/); n++;   // clé du SPRE : signature de test refusée
+  {
+    const asar = fauxAsar({ name: 'vecto-plans', version: '1.3.0' }), s1 = M.signer('1.3.0', asar, K.privateKey);
+    ok(M.verifier('1.3.0', asar, s1, PUB) && !M.verifier('1.3.1', asar, s1, PUB) && !M.verifier('1.3.0', Buffer.concat([asar, Buffer.from(' ')]), s1, PUB), 'signature liée à la version et au contenu exact de app.asar');
+    ok(/MCowBQYDK2VwAyEAMcWgGqI4VezBOLYIa77yb09IXnowcNKQTZjjI4HSUbk=/.test(M.CLE_PUBLIQUE), 'clé publique du SPRE (même que SPRE Terrain et APA Comptage)');
   }
   const z3 = fauxZip('Vecto_Plans-1.1.0-windows-x64.zip', { name: 'vecto-plans', version: '1.1.0' }, { complet: true });
-  ok((await M.prepare(z3, { current: '1.0.0', outDir: out })).version === '1.1.0', 'le zip complet est aussi accepté (app.asar extrait)');
+  ok((await M.prepare(z3, { current: '1.0.0', outDir: out, clePublique: PUB })).version === '1.1.0', 'le zip complet est aussi accepté (app.asar extrait)');
   fs.writeFileSync(path.join(tmp, 'pas_un_zip.zip'), 'xx');
-  await assert.rejects(M.prepare(path.join(tmp, 'pas_un_zip.zip'), { current: '1', outDir: out }), /zip illisible/); n++;
+  await assert.rejects(M.prepare(path.join(tmp, 'pas_un_zip.zip'), { current: '1', outDir: out, clePublique: PUB }), /zip illisible/); n++;
 
   const dir = path.join(tmp, 'partage'); fs.mkdirSync(dir);
   for (const v of ['1.0.4', '1.10.2', '1.9.0']) fs.copyFileSync(z1, path.join(dir, `Vecto_Plans-${v}-mise-a-jour.zip`));

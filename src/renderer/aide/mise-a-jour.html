@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>Mise à jour — Aide de Vecto Plans</title><link rel="stylesheet" href="aide.css"></head>
-<body><div class="haut"><a href="index.html">Vecto Plans — Aide</a><span>version 2.6.0</span></div>
+<body><div class="haut"><a href="index.html">Vecto Plans — Aide</a><span>version 2.6.1</span></div>
 <div class="page">
 <h1>Mise à jour</h1>
 <img src="img/mise-a-jour.jpg" alt="Onglet Mise à jour de la configuration">
@@ -16,6 +16,7 @@
 <ul>
   <li>le zip contient <code>resources/app.asar</code> (zip de mise à jour ou zip complet <code>-windows-x64.zip</code>) ;</li>
   <li>c'est bien Vecto Plans, avec le même moteur Electron que celui installé (sinon : remplacer tout le dossier par le zip complet) ;</li>
+  <li>la <b>signature du SPRE</b> (<code>app.asar.sig</code>, dans le zip) est vérifiée : un zip non signé ou modifié est refusé ;</li>
   <li>l'empreinte SHA-256 est vérifiée si le fichier <code>.sha256</code> est à côté du zip ;</li>
   <li>une version qui n'est <b>pas plus récente</b> est signalée et demande confirmation.</li>
 </ul>

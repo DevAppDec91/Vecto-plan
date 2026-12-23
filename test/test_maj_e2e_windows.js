@@ -28,12 +28,14 @@ function fichierAsar(buf, chemin) {
 
 (async () => {
   const version = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')).version;
+  const cle = process.env.SPRE_SIGN_KEY;
+  if (!cle) { console.log('— clé SPRE_SIGN_KEY absente (compilation non signée) : test de bout en bout ignoré'); process.exit(0); }
   // 1) zip publié
   {
     const sha = (/([0-9a-f]{64})/i.exec(lire(zipPublie + '.sha256')) || [])[1];
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'vecto-zip-'));
     const r = await M.prepare(zipPublie, { current: '0.0.0', electron: process.env.ELECTRON_V || null, expectedSha: sha, outDir: out });
-    ok(!!sha && r.version === version && r.taille > 1e6, `zip de mise à jour publié lisible : version ${r.version}, ${Math.round(r.taille / 1048576)} Mo, SHA-256 vérifié`);
+    ok(!!sha && r.version === version && r.taille > 1e6, `zip de mise à jour publié lisible : version ${r.version}, ${Math.round(r.taille / 1048576)} Mo, SHA-256 et signature du SPRE vérifiés`);
   }
   // 2) installation réelle d'une version suivante
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'vecto-e2e-'));
@@ -49,6 +51,8 @@ function fichierAsar(buf, chemin) {
     pj.write(nouveau, 0, 'utf8');
     const dm = path.join(base, 'zip', 'Vecto_Plans', 'resources'); fs.mkdirSync(dm, { recursive: true });
     fs.writeFileSync(path.join(dm, 'app.asar'), buf);
+    fs.writeFileSync(path.join(dm, 'app.asar.sig'), M.signer(suivante, buf, cle) + '\n');   // re-signé : seul le numéro de version change
+    ok(fs.existsSync(path.join(dossierPkg, 'resources', 'app.asar.sig')), 'app.asar.sig présent dans le dossier publié');
   }
   const zipTest = path.join(base, `Vecto_Plans-${suivante}-mise-a-jour.zip`);
   const ps = spawnSync('pwsh.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(base, 'zip', 'Vecto_Plans')}' -DestinationPath '${zipTest}' -CompressionLevel Optimal`], { stdio: 'inherit' });

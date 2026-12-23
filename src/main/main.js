@@ -162,11 +162,13 @@ h('app:pret', () => {
 /* test de bout en bout de la mise à jour par zip (CI Windows uniquement, variable VECTO_TEST_MAJ_ZIP) : même chemin que
    « Installer depuis un fichier .zip » puis « Installer et redémarrer », sans boîte de dialogue */
 let testMajFait = false;
+/* tests de l'interface (application non compilée uniquement) : clé publique de test pour les faux zips signés */
+const CLE_TEST = (!app.isPackaged && process.env.VECTO_TEST_CLE_PUBLIQUE) || undefined;
 async function testMaj() {
   try {
     const f = process.env.VECTO_TEST_MAJ_ZIP;
     let sha = null; try { const m = /([0-9a-f]{64})/i.exec(fs.readFileSync(f + '.sha256', 'utf8')); sha = m ? m[1] : null; } catch (e) {}
-    const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR });
+    const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR, clePublique: CLE_TEST });
     log(`Test mise à jour : zip ${path.basename(f)} → version ${r.version}${sha ? ' (SHA-256 vérifié)' : ''}${r.plusRecente ? '' : ' (pas plus récente : rien à faire)'}.`);
     if (!r.plusRecente) { fs.promises.unlink(r.file).catch(() => {}); return; }
     majPrete = r;
@@ -303,7 +305,7 @@ h('maj:telecharger', async () => {
   if (info.source === 'github') await maj.fetchTo(net.fetch, info.url, zip, (d, t) => send('maj-progress', { d, t }));
   else { send('maj-progress', { d: 0, t: info.taille }); await fs.promises.copyFile(info.chemin, zip); send('maj-progress', { d: info.taille, t: info.taille }); }
   const sha = await maj.shaOf(net.fetch, info);
-  const r = await maj.prepare(zip, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR });
+  const r = await maj.prepare(zip, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR, clePublique: CLE_TEST });
   fs.promises.unlink(zip).catch(() => {});
   majPrete = r; log(`Mise à jour ${r.version} téléchargée et contrôlée${sha ? ' (SHA-256 vérifié)' : ''}.`);
   return Object.assign({ sha: !!sha }, r);
@@ -313,7 +315,7 @@ h('maj:fichier', async () => {
   if (d.canceled) return null;
   const f = d.filePaths[0];
   let sha = null; try { const t = fs.readFileSync(f + '.sha256', 'utf8'); const m = /([0-9a-f]{64})/i.exec(t); sha = m ? m[1] : null; } catch (e) {}
-  const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR });
+  const r = await maj.prepare(f, { current: app.getVersion(), electron: ELECTRON_V, expectedSha: sha, outDir: MAJ_DIR, clePublique: CLE_TEST });
   majPrete = r; log(`Mise à jour ${r.version} préparée depuis ${f}.`);
   return Object.assign({ sha: !!sha }, r);
 });
